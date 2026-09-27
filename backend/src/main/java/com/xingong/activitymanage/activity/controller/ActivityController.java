@@ -7,6 +7,7 @@ import com.xingong.activitymanage.activity.dto.ActivityCreateDTO;
 import com.xingong.activitymanage.activity.dto.ActivityQuery;
 import com.xingong.activitymanage.activity.dto.ActivityUpdateDTO;
 import com.xingong.activitymanage.activity.service.ActivityService;
+import com.xingong.activitymanage.activity.vo.ActivityConditionOptionVO;
 import com.xingong.activitymanage.activity.vo.ActivityConditionVO;
 import com.xingong.activitymanage.activity.vo.ActivityDetailVO;
 import com.xingong.activitymanage.activity.vo.ActivityVO;
@@ -73,6 +74,17 @@ public class ActivityController {
     @RequiresRole({Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER, Constants.ROLE_STUDENT})
     public Result<ActivityConditionVO> getConditions(@PathVariable Long id) {
         return Result.success(activityService.getConditions(id));
+    }
+
+    /**
+     * 条件配置页所需的专业/年级/班级/技能字典。
+     * 组织管理接口仍是 ADMIN-only，此处仅下发配置条件所需的选项数据，
+     * 使负责人能够打开自己的活动条件配置页。
+     */
+    @GetMapping("/condition/options")
+    @RequiresRole({Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER})
+    public Result<ActivityConditionOptionVO> conditionOptions() {
+        return Result.success(activityService.getConditionOptions());
     }
 
     @PutMapping("/{id}/conditions")

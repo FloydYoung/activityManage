@@ -18,8 +18,21 @@
         style="margin-bottom:16px"
       />
 
+      <!-- 学生只读：条件编辑仅管理员与活动负责人可用 -->
+      <template v-if="ready && !canEdit">
+        <el-descriptions :column="1" border class="form">
+          <el-descriptions-item label="专业">{{ joinOr(conditionNames.major) }}</el-descriptions-item>
+          <el-descriptions-item label="年级">{{ joinOr(conditionNames.grade) }}</el-descriptions-item>
+          <el-descriptions-item label="班级">{{ joinOr(conditionNames.cls) }}</el-descriptions-item>
+          <el-descriptions-item label="技能标签">{{ joinOr(conditionNames.skill) }}</el-descriptions-item>
+        </el-descriptions>
+        <el-form-item style="margin-top:16px">
+          <el-button @click="back">返回</el-button>
+        </el-form-item>
+      </template>
+
       <el-result
-        v-if="ready && locked"
+        v-else-if="ready && locked"
         icon="warning"
         title="当前状态不可配置条件"
         :sub-title="`活动处于「${statusName(status)}」状态，仅草稿状态可配置报名条件。`"
@@ -97,14 +110,13 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getActivityDetail, saveActivityConditions, listTags } from '@/api/activity'
-import { listMajors } from '@/api/major'
-import { listGrades } from '@/api/grade'
-import { listClasses } from '@/api/class'
+import { getActivityDetail, saveActivityConditions, getConditionOptions } from '@/api/activity'
+import { useUserStore } from '@/stores/user'
 import { ACTIVITY_STATUS, statusName, statusTagType } from '@/constants/activity'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -117,10 +129,17 @@ const majors = ref([])
 const grades = ref([])
 const classes = ref([])
 const skillTags = ref([])
+// 条件名称（只读展示用，由后端随详情一并返回）
+const conditionNames = ref({ major: [], grade: [], cls: [], skill: [] })
 
 const form = reactive({ majorIds: [], gradeIds: [], classIds: [], skillIds: [] })
 
 const locked = computed(() => status.value !== null && status.value !== ACTIVITY_STATUS.DRAFT)
+
+// 条件编辑仅 ADMIN 与活动负责人可用（后端 saveConditions 同样限定这两个角色）
+const canEdit = computed(
+  () => userStore.roles.includes('ADMIN') || userStore.roles.includes('ACTIVITY_OWNER')
+)
 
 // 专业 → 年级 → 班级 级联：已选专业/年级为空时展示全部，否则只展示从属的年级/班级
 const filteredGrades = computed(() => {
@@ -159,27 +178,36 @@ async function loadDetail() {
     activityName.value = d.activityName
     status.value = d.status
     const c = d.conditions || {}
+    // ID 用于编辑回填
     form.majorIds = c.majorIds || []
     form.gradeIds = c.gradeIds || []
     form.classIds = c.classIds || []
     form.skillIds = c.skillIds || []
+    // 名称用于只读展示
+    conditionNames.value = {
+      major: c.majorNames || [],
+      grade: c.gradeNames || [],
+      cls: c.classNames || [],
+      skill: c.skillNames || []
+    }
   } finally {
     loading.value = false
     ready.value = true
   }
 }
 
+// 字典来源改为 /activity/condition/options（ADMIN + 负责人可用），
+// 不再调用仅 ADMIN 可用的 /system/major|grade|class，避免负责人打开本页 403
 async function loadOptions() {
-  const [majorList, gradeList, classList, tagList] = await Promise.all([
-    listMajors(),
-    listGrades(),
-    listClasses(),
-    listTags(2)
-  ])
-  majors.value = majorList
-  grades.value = gradeList
-  classes.value = classList
-  skillTags.value = tagList
+  const options = await getConditionOptions()
+  majors.value = options?.majors || []
+  grades.value = options?.grades || []
+  classes.value = options?.classes || []
+  skillTags.value = options?.skillTags || []
+}
+
+function joinOr(names) {
+  return names && names.length ? names.join('、') : '不限制'
 }
 
 function back() {
@@ -204,9 +232,15 @@ async function submit() {
   }
 }
 
-onMounted(() => {
-  loadDetail()
-  loadOptions()
+onMounted(async () => {
+  try {
+    await loadDetail()
+    if (canEdit.value) {
+      await loadOptions()
+    }
+  } catch (e) {
+    // 错误提示已由响应拦截器统一处理，此处仅避免整页加载中断
+  }
 })
 </script>
 

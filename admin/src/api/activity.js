@@ -42,6 +42,12 @@ export function updateActivity(id, data) {
 
 // ==================== 活动条件 ====================
 
+// 条件配置页所需的专业/年级/班级/技能字典
+// （组织管理字典接口 /system/** 仅 ADMIN 可用，负责人直接调用会 403）
+export function getConditionOptions() {
+  return request.get('/activity/condition/options')
+}
+
 export function saveActivityConditions(id, data) {
   return request.put(`/activity/${id}/conditions`, data)
 }

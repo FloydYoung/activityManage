@@ -355,12 +355,8 @@ import {
   deleteActivity,
   submitActivity,
   auditActivity,
-  cancelActivity,
-  listTags
+  cancelActivity
 } from '@/api/activity'
-import { listMajors } from '@/api/major'
-import { listGrades } from '@/api/grade'
-import { listClasses } from '@/api/class'
 import { register, cancelRegistration, getMyRegistration, pageRegistrations, checkConflict } from '@/api/registration'
 import { getMyAttendance, listCandidates, manualSignIn, getAttendanceStats } from '@/api/attendance'
 import { createEvaluation, getMyEvaluation, pageEvaluations } from '@/api/evaluation'
@@ -384,10 +380,6 @@ const ready = ref(false)
 const acting = ref(false)
 
 const detail = ref({})
-const majors = ref([])
-const grades = ref([])
-const classes = ref([])
-const skillTags = ref([])
 
 // 报名（学生本人状态）
 const myRegistration = ref({ status: null })
@@ -447,14 +439,14 @@ const editable = computed(() => isDraft.value || isPublishedOrInProgress.value)
 
 const audits = computed(() => detail.value.audits || [])
 
+// 报名条件名称由后端随详情一并返回（专业/年级/班级字典接口仅 ADMIN 可用，不能由前端反查）
 const conditionText = computed(() => {
   const c = detail.value.conditions || {}
-  const name = (list, id, key) => (list.find((x) => x.id === id) || {})[key]
   return {
-    major: (c.majorIds || []).map((id) => name(majors.value, id, 'majorName')).filter(Boolean),
-    grade: (c.gradeIds || []).map((id) => name(grades.value, id, 'gradeName')).filter(Boolean),
-    cls: (c.classIds || []).map((id) => name(classes.value, id, 'className')).filter(Boolean),
-    skill: (c.skillIds || []).map((id) => name(skillTags.value, id, 'tagName')).filter(Boolean)
+    major: c.majorNames || [],
+    grade: c.gradeNames || [],
+    cls: c.classNames || [],
+    skill: c.skillNames || []
   }
 })
 
@@ -477,18 +469,9 @@ async function reloadDetail() {
 async function loadData() {
   loading.value = true
   try {
-    const [d, majorList, gradeList, classList, tagList] = await Promise.all([
-      getActivityDetail(route.params.id),
-      listMajors(),
-      listGrades(),
-      listClasses(),
-      listTags(2)
-    ])
-    detail.value = d
-    majors.value = majorList
-    grades.value = gradeList
-    classes.value = classList
-    skillTags.value = tagList
+    // 报名条件名称已随详情返回，不再调用专业/年级/班级字典接口
+    // （这三个接口仅 ADMIN 可用，学生调用会 403 并使整页数据加载失败）
+    detail.value = await getActivityDetail(route.params.id)
     // 角色相关数据：成果照片全角色可见；学生查本人报名/签到/评价状态；管理员/负责人查名单与统计
     const tasks = [loadResults()]
     if (isStudent.value) tasks.push(loadMyRegistration(), loadMyAttendance(), loadMyEvaluation(), loadConflictCheck())

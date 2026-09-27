@@ -1,6 +1,7 @@
 package com.xingong.activitymanage.activity.service.impl;
 
 import com.xingong.activitymanage.activity.constant.ActivityStatus;
+import com.xingong.activitymanage.activity.constant.TagType;
 import com.xingong.activitymanage.activity.dto.ActivityAuditDTO;
 import com.xingong.activitymanage.activity.dto.ActivityCancelDTO;
 import com.xingong.activitymanage.activity.dto.ActivityConditionDTO;
@@ -12,6 +13,8 @@ import com.xingong.activitymanage.activity.entity.ActivityAudit;
 import com.xingong.activitymanage.activity.mapper.ActivityMapper;
 import com.xingong.activitymanage.activity.mapper.ActivityTypeMapper;
 import com.xingong.activitymanage.activity.service.ActivityService;
+import com.xingong.activitymanage.activity.service.TagService;
+import com.xingong.activitymanage.activity.vo.ActivityConditionOptionVO;
 import com.xingong.activitymanage.activity.vo.ActivityConditionVO;
 import com.xingong.activitymanage.activity.vo.ActivityDetailVO;
 import com.xingong.activitymanage.activity.vo.ActivityVO;
@@ -20,6 +23,9 @@ import com.xingong.activitymanage.common.exception.BusinessException;
 import com.xingong.activitymanage.common.result.PageResult;
 import com.xingong.activitymanage.common.result.ResultCode;
 import com.xingong.activitymanage.common.security.SecurityUtils;
+import com.xingong.activitymanage.system.mapper.GradeMapper;
+import com.xingong.activitymanage.system.mapper.MajorMapper;
+import com.xingong.activitymanage.system.mapper.StudentClassMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,10 +43,20 @@ public class ActivityServiceImpl implements ActivityService {
 
     private final ActivityMapper activityMapper;
     private final ActivityTypeMapper activityTypeMapper;
+    private final MajorMapper majorMapper;
+    private final GradeMapper gradeMapper;
+    private final StudentClassMapper studentClassMapper;
+    private final TagService tagService;
 
-    public ActivityServiceImpl(ActivityMapper activityMapper, ActivityTypeMapper activityTypeMapper) {
+    public ActivityServiceImpl(ActivityMapper activityMapper, ActivityTypeMapper activityTypeMapper,
+                               MajorMapper majorMapper, GradeMapper gradeMapper,
+                               StudentClassMapper studentClassMapper, TagService tagService) {
         this.activityMapper = activityMapper;
         this.activityTypeMapper = activityTypeMapper;
+        this.majorMapper = majorMapper;
+        this.gradeMapper = gradeMapper;
+        this.studentClassMapper = studentClassMapper;
+        this.tagService = tagService;
     }
 
     @Override
@@ -162,6 +178,16 @@ public class ActivityServiceImpl implements ActivityService {
         }
         checkReadable(vo);
         return buildConditions(id);
+    }
+
+    @Override
+    public ActivityConditionOptionVO getConditionOptions() {
+        ActivityConditionOptionVO vo = new ActivityConditionOptionVO();
+        vo.setMajors(majorMapper.selectMajorList());
+        vo.setGrades(gradeMapper.selectGradeList(null));
+        vo.setClasses(studentClassMapper.selectClassList(null));
+        vo.setSkillTags(tagService.list(TagType.SKILL));
+        return vo;
     }
 
     @Override
@@ -355,6 +381,11 @@ public class ActivityServiceImpl implements ActivityService {
         vo.setGradeIds(activityMapper.selectGradeConditionIds(activityId));
         vo.setClassIds(activityMapper.selectClassConditionIds(activityId));
         vo.setSkillIds(activityMapper.selectSkillConditionIds(activityId));
+        // 同时给出名称：详情页据此直接展示，无需再调仅 ADMIN 可用的字典接口
+        vo.setMajorNames(activityMapper.selectMajorConditionNames(activityId));
+        vo.setGradeNames(activityMapper.selectGradeConditionNames(activityId));
+        vo.setClassNames(activityMapper.selectClassConditionNames(activityId));
+        vo.setSkillNames(activityMapper.selectSkillConditionNames(activityId));
         return vo;
     }
 }

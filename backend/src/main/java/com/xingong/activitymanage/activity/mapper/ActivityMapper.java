@@ -61,6 +61,15 @@ public interface ActivityMapper {
 
     List<Long> selectSkillConditionIds(Long activityId);
 
+    // ---------- 报名条件名称查询（供详情页展示，避免前端调用 ADMIN 专属字典接口） ----------
+    List<String> selectMajorConditionNames(Long activityId);
+
+    List<String> selectGradeConditionNames(Long activityId);
+
+    List<String> selectClassConditionNames(Long activityId);
+
+    List<String> selectSkillConditionNames(Long activityId);
+
     // ---------- 报名条件写入 ----------
     int insertMajorConditions(@Param("activityId") Long activityId, @Param("ids") List<Long> ids);
 

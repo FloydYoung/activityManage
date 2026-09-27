@@ -6,6 +6,7 @@ import com.xingong.activitymanage.activity.dto.ActivityConditionDTO;
 import com.xingong.activitymanage.activity.dto.ActivityCreateDTO;
 import com.xingong.activitymanage.activity.dto.ActivityQuery;
 import com.xingong.activitymanage.activity.dto.ActivityUpdateDTO;
+import com.xingong.activitymanage.activity.vo.ActivityConditionOptionVO;
 import com.xingong.activitymanage.activity.vo.ActivityConditionVO;
 import com.xingong.activitymanage.activity.vo.ActivityDetailVO;
 import com.xingong.activitymanage.activity.vo.ActivityVO;
@@ -27,6 +28,9 @@ public interface ActivityService {
     ActivityDetailVO getDetail(Long id);
 
     ActivityConditionVO getConditions(Long id);
+
+    /** 条件配置页字典选项（专业/年级/班级/技能标签），供非 ADMIN 的负责人使用 */
+    ActivityConditionOptionVO getConditionOptions();
 
     void saveConditions(Long id, ActivityConditionDTO dto);
 
