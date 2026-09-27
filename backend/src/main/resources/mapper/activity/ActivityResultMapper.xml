@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.ActivityResultMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO activity_result (activity_id, file_id, create_time)
+        VALUES (#{activityId}, #{fileId}, NOW())
+    </insert>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.activity.entity.ActivityResult">
+        SELECT id, activity_id, file_id, create_time
+        FROM activity_result
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectListByActivityId" resultType="com.xingong.activitymanage.activity.vo.ActivityResultVO">
+        SELECT ar.id, ar.activity_id, ar.file_id, ar.create_time,
+               f.original_name, f.url, f.content_type, f.file_size,
+               u.real_name AS uploader_name
+        FROM activity_result ar
+        INNER JOIN sys_file f ON f.id = ar.file_id
+        LEFT JOIN sys_user u ON u.id = f.uploader_id
+        WHERE ar.activity_id = #{activityId}
+        ORDER BY ar.id
+    </select>
+
+    <delete id="deleteById">
+        DELETE FROM activity_result WHERE id = #{id}
+    </delete>
+
+</mapper>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.system.mapper.StudentMapper">
+
+    <sql id="studentColumns">
+        s.id, s.user_id, s.student_no, s.class_id,
+        u.username, u.real_name, u.phone, u.email, u.status AS user_status,
+        c.class_name, g.id AS grade_id, g.grade_name, m.id AS major_id, m.major_name
+    </sql>
+
+    <sql id="studentWhere">
+        <where>
+            <if test="classId != null">AND s.class_id = #{classId}</if>
+            <if test="gradeId != null">AND c.grade_id = #{gradeId}</if>
+            <if test="majorId != null">AND g.major_id = #{majorId}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (s.student_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.real_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.username LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectStudentList" resultType="com.xingong.activitymanage.system.vo.StudentVO">
+        SELECT <include refid="studentColumns"/>
+        FROM student s
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        <include refid="studentWhere"/>
+        ORDER BY s.id
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countStudent" resultType="long">
+        SELECT COUNT(*)
+        FROM student s
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        <include refid="studentWhere"/>
+    </select>
+
+    <select id="selectStudentById" resultType="com.xingong.activitymanage.system.vo.StudentVO">
+        SELECT <include refid="studentColumns"/>
+        FROM student s
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        WHERE s.id = #{id}
+    </select>
+
+    <select id="selectByUserId" resultType="com.xingong.activitymanage.system.vo.StudentVO">
+        SELECT <include refid="studentColumns"/>
+        FROM student s
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        WHERE s.user_id = #{userId}
+    </select>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.system.entity.Student">
+        SELECT id, user_id, student_no, class_id
+        FROM student
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student (user_id, student_no, class_id)
+        VALUES (#{userId}, #{studentNo}, #{classId})
+    </insert>
+
+    <update id="update">
+        UPDATE student
+        SET student_no = #{studentNo}, class_id = #{classId}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM student WHERE id = #{id}
+    </delete>
+
+    <select id="countByStudentNo" resultType="int">
+        SELECT COUNT(*)
+        FROM student
+        WHERE student_no = #{studentNo}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="checkRefs" resultType="string">
+        SELECT 'registration' FROM registration WHERE student_id = #{id}
+        UNION ALL
+        SELECT 'schedule_import' FROM schedule_import WHERE student_id = #{id}
+        UNION ALL
+        SELECT 'schedule_course' FROM schedule_course WHERE student_id = #{id}
+        UNION ALL
+        SELECT 'student_tag' FROM student_tag WHERE student_id = #{id}
+    </select>
+
+</mapper>

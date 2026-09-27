@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.TagMapper">
+
+    <select id="selectTagList" resultType="com.xingong.activitymanage.activity.vo.TagVO">
+        SELECT id, tag_name, tag_type
+        FROM tag
+        <where>
+            <if test="tagType != null">
+                AND tag_type = #{tagType}
+            </if>
+        </where>
+        ORDER BY id
+    </select>
+
+</mapper>

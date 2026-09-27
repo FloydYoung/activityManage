@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.StudentActivityMapper">
+
+    <sql id="studentActivityWhere">
+        <where>
+            r.student_id = #{studentId}
+            <if test="keyword != null and keyword != ''">
+                AND a.activity_name LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="activityTypeId != null">
+                AND a.type_id = #{activityTypeId}
+            </if>
+            <if test="status != null">
+                AND r.status = #{status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectStudentActivityList" resultType="com.xingong.activitymanage.activity.vo.StudentActivityVO">
+        SELECT a.id AS activity_id, a.activity_name, t.type_name AS activity_type_name,
+               a.start_time, a.end_time, a.status AS activity_status,
+               r.create_time AS registration_time, r.status AS registration_status,
+               att.check_time, ev.rating
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        LEFT JOIN attendance att ON att.registration_id = r.id
+        LEFT JOIN evaluation ev ON ev.registration_id = r.id
+        <include refid="studentActivityWhere"/>
+        ORDER BY r.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countStudentActivity" resultType="long">
+        SELECT COUNT(*)
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        <include refid="studentActivityWhere"/>
+    </select>
+
+</mapper>

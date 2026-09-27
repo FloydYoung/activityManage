@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.EvaluationMapper">
+
+    <select id="selectByRegistrationId" resultType="com.xingong.activitymanage.activity.entity.Evaluation">
+        SELECT id, registration_id, rating, content, create_time
+        FROM evaluation
+        WHERE registration_id = #{registrationId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO evaluation (registration_id, rating, content, create_time)
+        VALUES (#{registrationId}, #{rating}, #{content}, NOW())
+    </insert>
+
+    <select id="selectEvaluationList" resultType="com.xingong.activitymanage.activity.vo.EvaluationVO">
+        SELECT e.id, e.registration_id, e.rating, e.content, e.create_time,
+               r.activity_id, r.student_id,
+               u.real_name AS student_name, s.student_no
+        FROM evaluation e
+        INNER JOIN registration r ON r.id = e.registration_id
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN sys_user u ON u.id = s.user_id
+        WHERE r.activity_id = #{activityId}
+        ORDER BY e.id
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countEvaluation" resultType="long">
+        SELECT COUNT(*)
+        FROM evaluation e
+        INNER JOIN registration r ON r.id = e.registration_id
+        WHERE r.activity_id = #{activityId}
+    </select>
+
+</mapper>

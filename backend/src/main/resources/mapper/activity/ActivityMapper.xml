@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.ActivityMapper">
+
+    <sql id="activityColumns">
+        a.id, a.activity_name, a.type_id, t.type_name, a.description, a.location,
+        a.start_time, a.end_time, a.signup_start_time, a.signup_end_time,
+        a.max_participants, a.status, a.creator_id, u.real_name AS creator_name,
+        a.cancel_reason, a.create_time, a.update_time
+    </sql>
+
+    <sql id="activityWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND a.activity_name LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="typeId != null">
+                AND a.type_id = #{typeId}
+            </if>
+            <if test="status != null">
+                AND a.status = #{status}
+            </if>
+            <if test="creatorId != null">
+                AND a.creator_id = #{creatorId}
+            </if>
+            <if test="minStatus != null">
+                AND a.status &gt;= #{minStatus}
+            </if>
+            <if test="startTime != null">
+                AND a.start_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND a.start_time &lt;= #{endTime}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectActivityList" resultType="com.xingong.activitymanage.activity.vo.ActivityVO">
+        SELECT <include refid="activityColumns"/>
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        LEFT JOIN sys_user u ON u.id = a.creator_id
+        <include refid="activityWhere"/>
+        ORDER BY a.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countActivity" resultType="long">
+        SELECT COUNT(*)
+        FROM activity a
+        <include refid="activityWhere"/>
+    </select>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.activity.entity.Activity">
+        SELECT id, activity_name, type_id, description, location,
+               start_time, end_time, signup_start_time, signup_end_time,
+               max_participants, status, creator_id, cancel_reason
+        FROM activity
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.xingong.activitymanage.activity.entity.Activity">
+        SELECT id, activity_name, type_id, description, location,
+               start_time, end_time, signup_start_time, signup_end_time,
+               max_participants, status, creator_id, cancel_reason
+        FROM activity
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="selectActivityVOById" resultType="com.xingong.activitymanage.activity.vo.ActivityVO">
+        SELECT <include refid="activityColumns"/>
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        LEFT JOIN sys_user u ON u.id = a.creator_id
+        WHERE a.id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO activity (activity_name, type_id, description, location,
+                              start_time, end_time, signup_start_time, signup_end_time,
+                              max_participants, status, creator_id)
+        VALUES (#{activityName}, #{typeId}, #{description}, #{location},
+                #{startTime}, #{endTime}, #{signupStartTime}, #{signupEndTime},
+                #{maxParticipants}, #{status}, #{creatorId})
+    </insert>
+
+    <update id="update">
+        UPDATE activity
+        SET activity_name = #{activityName},
+            type_id = #{typeId},
+            description = #{description},
+            location = #{location},
+            start_time = #{startTime},
+            end_time = #{endTime},
+            signup_start_time = #{signupStartTime},
+            signup_end_time = #{signupEndTime},
+            max_participants = #{maxParticipants}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updatePartial">
+        UPDATE activity
+        SET description = #{description}, location = #{location}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE activity SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <update id="updateCancel">
+        UPDATE activity SET status = #{status}, cancel_reason = #{cancelReason} WHERE id = #{id}
+    </update>
+
+    <!-- 状态机自动流转：已发布 → 进行中（已到开始时间且未到结束时间） -->
+    <update id="autoStartInProgress">
+        UPDATE activity
+        SET status = 3
+        WHERE status = 2
+          AND start_time IS NOT NULL
+          AND end_time IS NOT NULL
+          AND start_time &lt;= #{now}
+          AND end_time &gt; #{now}
+    </update>
+
+    <!-- 状态机自动流转：已发布/进行中 → 已结束（已过结束时间，含停机期间错过「进行中」的活动） -->
+    <update id="autoEndExpired">
+        UPDATE activity
+        SET status = 4
+        WHERE status IN (2, 3)
+          AND end_time IS NOT NULL
+          AND end_time &lt;= #{now}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM activity WHERE id = #{id}
+    </delete>
+
+    <!-- ==================== 报名条件 ==================== -->
+
+    <select id="selectMajorConditionIds" resultType="long">
+        SELECT major_id FROM activity_major_condition WHERE activity_id = #{activityId}
+    </select>
+
+    <select id="selectGradeConditionIds" resultType="long">
+        SELECT grade_id FROM activity_grade_condition WHERE activity_id = #{activityId}
+    </select>
+
+    <select id="selectClassConditionIds" resultType="long">
+        SELECT class_id FROM activity_class_condition WHERE activity_id = #{activityId}
+    </select>
+
+    <select id="selectSkillConditionIds" resultType="long">
+        SELECT tag_id FROM activity_skill_condition WHERE activity_id = #{activityId}
+    </select>
+
+    <insert id="insertMajorConditions">
+        INSERT INTO activity_major_condition (activity_id, major_id) VALUES
+        <foreach collection="ids" item="item" separator=",">
+            (#{activityId}, #{item})
+        </foreach>
+    </insert>
+
+    <insert id="insertGradeConditions">
+        INSERT INTO activity_grade_condition (activity_id, grade_id) VALUES
+        <foreach collection="ids" item="item" separator=",">
+            (#{activityId}, #{item})
+        </foreach>
+    </insert>
+
+    <insert id="insertClassConditions">
+        INSERT INTO activity_class_condition (activity_id, class_id) VALUES
+        <foreach collection="ids" item="item" separator=",">
+            (#{activityId}, #{item})
+        </foreach>
+    </insert>
+
+    <insert id="insertSkillConditions">
+        INSERT INTO activity_skill_condition (activity_id, tag_id) VALUES
+        <foreach collection="ids" item="item" separator=",">
+            (#{activityId}, #{item})
+        </foreach>
+    </insert>
+
+    <delete id="deleteMajorConditions">
+        DELETE FROM activity_major_condition WHERE activity_id = #{activityId}
+    </delete>
+
+    <delete id="deleteGradeConditions">
+        DELETE FROM activity_grade_condition WHERE activity_id = #{activityId}
+    </delete>
+
+    <delete id="deleteClassConditions">
+        DELETE FROM activity_class_condition WHERE activity_id = #{activityId}
+    </delete>
+
+    <delete id="deleteSkillConditions">
+        DELETE FROM activity_skill_condition WHERE activity_id = #{activityId}
+    </delete>
+
+    <!-- ==================== 条件 ID 校验 ==================== -->
+
+    <select id="countMajors" resultType="long">
+        SELECT COUNT(*) FROM major WHERE id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <select id="countGrades" resultType="long">
+        SELECT COUNT(*) FROM grade WHERE id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <select id="countClasses" resultType="long">
+        SELECT COUNT(*) FROM student_class WHERE id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <select id="countSkillTags" resultType="long">
+        SELECT COUNT(*) FROM tag WHERE tag_type = 2 AND id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <!-- ==================== 审核记录 ==================== -->
+
+    <insert id="insertAudit" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO activity_audit (activity_id, auditor_id, audit_result, reject_reason)
+        VALUES (#{activityId}, #{auditorId}, #{auditResult}, #{rejectReason})
+    </insert>
+
+    <select id="selectAuditsByActivityId" resultType="com.xingong.activitymanage.activity.vo.ActivityAuditVO">
+        SELECT a.id, a.auditor_id, u.real_name AS auditor_name, a.audit_result, a.reject_reason, a.audit_time
+        FROM activity_audit a
+        LEFT JOIN sys_user u ON u.id = a.auditor_id
+        WHERE a.activity_id = #{activityId}
+        ORDER BY a.id DESC
+    </select>
+
+    <delete id="deleteAuditsByActivityId">
+        DELETE FROM activity_audit WHERE activity_id = #{activityId}
+    </delete>
+
+    <!-- ==================== 已报名活动冲突检测 ==================== -->
+
+    <select id="selectRegisteredByStudent" resultType="com.xingong.activitymanage.activity.entity.Activity">
+        SELECT a.id, a.activity_name, a.start_time, a.end_time
+        FROM activity a
+        INNER JOIN registration r ON r.activity_id = a.id
+        WHERE r.student_id = #{studentId} AND r.status = 1 AND a.id != #{excludeActivityId}
+    </select>
+
+</mapper>

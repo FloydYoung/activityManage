@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.AttendanceMapper">
+
+    <select id="selectByRegistrationId" resultType="com.xingong.activitymanage.activity.entity.Attendance">
+        SELECT id, registration_id, check_time, operator_id
+        FROM attendance
+        WHERE registration_id = #{registrationId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO attendance (registration_id, check_time, operator_id)
+        VALUES (#{registrationId}, NOW(), #{operatorId})
+    </insert>
+
+    <select id="selectAttendanceList" resultType="com.xingong.activitymanage.activity.vo.AttendanceVO">
+        SELECT a.id, a.registration_id, a.check_time,
+               r.activity_id, r.student_id,
+               u.real_name AS student_name, s.student_no, c.class_name
+        FROM attendance a
+        INNER JOIN registration r ON r.id = a.registration_id
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        WHERE r.activity_id = #{activityId}
+        ORDER BY a.id
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countAttendance" resultType="long">
+        SELECT COUNT(*)
+        FROM attendance a
+        INNER JOIN registration r ON r.id = a.registration_id
+        WHERE r.activity_id = #{activityId}
+    </select>
+
+    <!-- 代签到候选：仅取有效报名（status=1），左连签到表带出签到时间（null=未签到） -->
+    <select id="selectCandidates" resultType="com.xingong.activitymanage.activity.vo.AttendanceCandidateVO">
+        SELECT r.id AS registration_id,
+               u.real_name AS student_name,
+               s.student_no AS student_no,
+               c.class_name AS class_name,
+               a.check_time AS check_time
+        FROM registration r
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        LEFT JOIN attendance a ON a.registration_id = r.id
+        WHERE r.activity_id = #{activityId} AND r.status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (s.student_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY s.student_no
+        LIMIT 50
+    </select>
+
+</mapper>

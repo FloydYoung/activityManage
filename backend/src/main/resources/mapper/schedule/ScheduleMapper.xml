@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.schedule.mapper.ScheduleMapper">
+
+    <!-- ==================== 导入记录 ==================== -->
+
+    <insert id="insertImport" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO schedule_import (student_id, file_id, import_status, total_count, success_count, fail_count, error_message)
+        VALUES (#{studentId}, #{fileId}, #{importStatus}, #{totalCount}, #{successCount}, #{failCount}, #{errorMessage})
+    </insert>
+
+    <select id="selectImportById" resultType="com.xingong.activitymanage.schedule.entity.ScheduleImport">
+        SELECT id, student_id, file_id, import_status, total_count, success_count, fail_count,
+               error_message, create_time
+        FROM schedule_import
+        WHERE id = #{id}
+    </select>
+
+    <!-- ==================== 课程 ==================== -->
+
+    <insert id="insertCourseBatch">
+        INSERT INTO schedule_course (student_id, import_id, course_name, course_code, teacher_name,
+                                     weekday, start_section, end_section, start_week, end_week,
+                                     week_type, classroom, campus)
+        VALUES
+        <foreach collection="courses" item="c" separator=",">
+            (#{c.studentId}, #{c.importId}, #{c.courseName}, #{c.courseCode}, #{c.teacherName},
+             #{c.weekday}, #{c.startSection}, #{c.endSection}, #{c.startWeek}, #{c.endWeek},
+             #{c.weekType}, #{c.classroom}, #{c.campus})
+        </foreach>
+    </insert>
+
+    <delete id="deleteCoursesByStudentId">
+        DELETE FROM schedule_course WHERE student_id = #{studentId}
+    </delete>
+
+    <select id="selectCoursesByStudentId" resultType="com.xingong.activitymanage.schedule.entity.ScheduleCourse">
+        SELECT id, student_id, import_id, course_name, course_code, teacher_name,
+               weekday, start_section, end_section, start_week, end_week,
+               week_type, classroom, campus, create_time
+        FROM schedule_course
+        WHERE student_id = #{studentId}
+        ORDER BY weekday, start_section, id
+    </select>
+
+    <!-- ==================== 导入错误 ==================== -->
+
+    <insert id="insertErrorBatch">
+        INSERT INTO schedule_import_error (import_id, row_num, error_type, error_message, raw_data)
+        VALUES
+        <foreach collection="errors" item="e" separator=",">
+            (#{e.importId}, #{e.rowNum}, #{e.errorType}, #{e.errorMessage}, #{e.rawData})
+        </foreach>
+    </insert>
+
+    <select id="selectErrorsByImportId" resultType="com.xingong.activitymanage.schedule.entity.ScheduleImportError">
+        SELECT id, import_id, row_num, error_type, error_message, raw_data, create_time
+        FROM schedule_import_error
+        WHERE import_id = #{importId}
+        ORDER BY id
+    </select>
+
+</mapper>

@@ -1,0 +1,25 @@
+# ---------- 构建产物 ----------
+backend/target/
+admin/dist/
+
+# ---------- 依赖 ----------
+admin/node_modules/
+
+# ---------- 本地私有配置（数据库口令 / JWT 密钥，不入库） ----------
+backend/src/main/resources/application-local.yml
+
+# ---------- 运行期数据（含真实上传文件，不入库） ----------
+backend/upload/
+logs/
+*.log
+
+# ---------- 个人数据文件（教务系统导出的真实课表） ----------
+*.xls
+*.xlsx
+
+# ---------- IDE / 系统 ----------
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

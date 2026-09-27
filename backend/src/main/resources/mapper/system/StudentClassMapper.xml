@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.system.mapper.StudentClassMapper">
+
+    <select id="selectClassList" resultType="com.xingong.activitymanage.system.vo.ClassVO">
+        SELECT c.id, c.grade_id, c.class_name,
+               g.grade_name, g.major_id, m.major_name
+        FROM student_class c
+        LEFT JOIN grade g ON g.id = c.grade_id
+        LEFT JOIN major m ON m.id = g.major_id
+        <where>
+            <if test="gradeId != null">AND c.grade_id = #{gradeId}</if>
+        </where>
+        ORDER BY c.grade_id, c.id
+    </select>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.system.entity.StudentClass">
+        SELECT id, grade_id, class_name
+        FROM student_class
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectClassById" resultType="com.xingong.activitymanage.system.vo.ClassVO">
+        SELECT c.id, c.grade_id, c.class_name,
+               g.grade_name, g.major_id, m.major_name
+        FROM student_class c
+        LEFT JOIN grade g ON g.id = c.grade_id
+        LEFT JOIN major m ON m.id = g.major_id
+        WHERE c.id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student_class (grade_id, class_name)
+        VALUES (#{gradeId}, #{className})
+    </insert>
+
+    <update id="update">
+        UPDATE student_class
+        SET grade_id = #{gradeId}, class_name = #{className}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM student_class WHERE id = #{id}
+    </delete>
+
+    <select id="checkRefs" resultType="string">
+        SELECT 'student' FROM student WHERE class_id = #{id}
+        UNION ALL
+        SELECT 'activity_class_condition' FROM activity_class_condition WHERE class_id = #{id}
+    </select>
+
+</mapper>

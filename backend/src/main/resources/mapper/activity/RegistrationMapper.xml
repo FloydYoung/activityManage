@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.RegistrationMapper">
+
+    <sql id="registrationColumns">
+        r.id, r.activity_id, r.student_id, r.status,
+        r.create_time AS register_time, r.cancel_time,
+        u.real_name AS student_name, s.student_no, u.username,
+        m.major_name, g.grade_name, c.class_name
+    </sql>
+
+    <select id="selectByActivityAndStudent" resultType="com.xingong.activitymanage.activity.entity.Registration">
+        SELECT id, activity_id, student_id, status, create_time, cancel_time
+        FROM registration
+        WHERE activity_id = #{activityId} AND student_id = #{studentId}
+    </select>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.activity.entity.Registration">
+        SELECT id, activity_id, student_id, status, create_time, cancel_time
+        FROM registration
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO registration (activity_id, student_id, status)
+        VALUES (#{activityId}, #{studentId}, #{status})
+    </insert>
+
+    <update id="restore">
+        UPDATE registration
+        SET status = 1, cancel_time = NULL, create_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="cancel">
+        UPDATE registration
+        SET status = 0, cancel_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectRegistrationList" resultType="com.xingong.activitymanage.activity.vo.RegistrationVO">
+        SELECT <include refid="registrationColumns"/>
+        FROM registration r
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        WHERE r.activity_id = #{activityId}
+        ORDER BY r.id
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRegistration" resultType="long">
+        SELECT COUNT(*)
+        FROM registration
+        WHERE activity_id = #{activityId}
+    </select>
+
+    <select id="selectStudentSkillTagIds" resultType="long">
+        SELECT st.tag_id
+        FROM student_tag st
+        INNER JOIN tag t ON t.id = st.tag_id
+        WHERE st.student_id = #{studentId} AND t.tag_type = 2
+    </select>
+
+    <select id="countValidRegistration" resultType="long">
+        SELECT COUNT(*)
+        FROM registration
+        WHERE activity_id = #{activityId} AND status = 1
+    </select>
+
+</mapper>

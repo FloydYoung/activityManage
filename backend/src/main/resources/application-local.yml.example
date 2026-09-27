@@ -1,0 +1,18 @@
+# 本地私有配置模板 —— 复制本文件为 application-local.yml 后填入真实值
+# application-local.yml 已被 .gitignore 排除，不会提交到仓库
+#
+# 说明：application.yml 中默认激活 local profile，因此该文件必须存在，否则
+#   数据库口令为空、JWT 密钥为空，服务将无法连接数据库 / 无法签发 Token。
+#
+# 也可改用环境变量覆盖，无需本文件：
+#   Windows:  set DB_PASSWORD=xxx && set JWT_SECRET=yyy
+#   Linux:    export DB_PASSWORD=xxx JWT_SECRET=yyy
+
+spring:
+  datasource:
+    # 本机 MySQL 口令
+    password: 'change-me'
+
+token:
+  # JWT 签名密钥，至少 32 字符；生产环境务必替换为随机值
+  secret: 'change-me-to-a-random-secret-at-least-32-chars'

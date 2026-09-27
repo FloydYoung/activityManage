@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.system.mapper.MajorMapper">
+
+    <select id="selectMajorList" resultType="com.xingong.activitymanage.system.vo.MajorVO">
+        SELECT id, major_code, major_name
+        FROM major
+        ORDER BY id
+    </select>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.system.entity.Major">
+        SELECT id, major_code, major_name
+        FROM major
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO major (major_code, major_name)
+        VALUES (#{majorCode}, #{majorName})
+    </insert>
+
+    <update id="update">
+        UPDATE major
+        SET major_code = #{majorCode}, major_name = #{majorName}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM major WHERE id = #{id}
+    </delete>
+
+    <select id="checkRefs" resultType="string">
+        SELECT 'grade' FROM grade WHERE major_id = #{id}
+        UNION ALL
+        SELECT 'activity_major_condition' FROM activity_major_condition WHERE major_id = #{id}
+    </select>
+
+</mapper>
