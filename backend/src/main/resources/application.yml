@@ -57,3 +57,14 @@ token:
   header: Authorization
   secret: ${JWT_SECRET:}
   expire-time: 30
+
+# 微信小程序登录
+# resolver: dev    = 本地开发，code 直接推导为 dev:<code>，无需 AppID/Secret
+# resolver: wechat = 真实环境，调用微信 code2Session 换取 openid，必须配置 app-id / app-secret
+# 两者由配置显式选择，不存在「微信校验失败自动回退 dev」的降级逻辑。
+# app-secret 只允许写在 application-local.yml 或环境变量中，不入库。
+wx:
+  miniprogram:
+    app-id: ${WX_MINIPROGRAM_APP_ID:}
+    app-secret: ${WX_MINIPROGRAM_APP_SECRET:}
+    resolver: ${WX_MINIPROGRAM_RESOLVER:dev}

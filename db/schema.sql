@@ -346,3 +346,22 @@ CREATE TABLE IF NOT EXISTS student_tag (
   CONSTRAINT fk_st_student FOREIGN KEY (student_id) REFERENCES student(id),
   CONSTRAINT fk_st_tag     FOREIGN KEY (tag_id)      REFERENCES tag(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='学生标签关联表';
+
+-- ------------------------------------------------------------
+-- 9. 微信身份绑定（微信小程序登录入口，Phase 15 新增）
+--    微信身份只是 sys_user 的另一个登录入口，不参与任何业务判定；
+--    角色仍由 sys_user_role 决定，登录态仍是 Redis LoginUser。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS sys_user_wechat (
+  id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '绑定ID',
+  user_id         BIGINT       NOT NULL COMMENT '关联系统用户ID',
+  openid          VARCHAR(100) NOT NULL COMMENT '微信小程序openid',
+  unionid         VARCHAR(100) DEFAULT NULL COMMENT '微信unionid(当前不参与业务逻辑)',
+  bind_time       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '绑定时间',
+  last_login_time DATETIME     DEFAULT NULL COMMENT '最近一次微信登录时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_openid (openid),
+  UNIQUE KEY uk_user_id (user_id),
+  KEY idx_unionid (unionid),
+  CONSTRAINT fk_uw_user FOREIGN KEY (user_id) REFERENCES sys_user(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='微信身份绑定表';

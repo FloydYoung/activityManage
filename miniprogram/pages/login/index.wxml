@@ -1,0 +1,62 @@
+<view class="page login-page">
+
+  <!-- 品牌区 -->
+  <view class="brand">
+    <view class="brand-logo">信</view>
+    <view class="brand-name">信工学院活动综合管理系统</view>
+    <view class="brand-sub">{{envName}} · 学生 / 活动负责人端</view>
+  </view>
+
+  <!-- 微信一键登录 -->
+  <view class="card" wx:if="{{mode === 'wx'}}">
+    <view class="card-heading">微信登录</view>
+    <view class="tip">登录后进入与 Web 端完全相同的账号与权限体系。</view>
+    <button
+      class="btn-primary btn-block"
+      loading="{{loading}}"
+      disabled="{{loading}}"
+      bindtap="onWxLogin"
+    >微信一键登录</button>
+    <view class="link" bindtap="goBind">绑定已有系统账号</view>
+  </view>
+
+  <!-- 首次绑定 -->
+  <view class="card" wx:else>
+    <view class="card-heading">绑定已有系统账号</view>
+    <view class="tip">首次使用需要把微信与已有系统账号绑定，绑定成功后即可直接微信登录。</view>
+
+    <view class="field">
+      <text class="field-label">用户名</text>
+      <input
+        class="field-input"
+        type="text"
+        placeholder="请输入系统用户名"
+        placeholder-class="field-placeholder"
+        value="{{username}}"
+        bindinput="onUsernameInput"
+      />
+    </view>
+
+    <view class="field">
+      <text class="field-label">密码</text>
+      <input
+        class="field-input"
+        password="true"
+        placeholder="请输入密码"
+        placeholder-class="field-placeholder"
+        value="{{password}}"
+        bindinput="onPasswordInput"
+      />
+    </view>
+
+    <button
+      class="btn-primary btn-block"
+      loading="{{loading}}"
+      disabled="{{loading}}"
+      bindtap="onBindAccount"
+    >绑定并登录</button>
+    <view class="link" bindtap="goWx">返回微信登录</view>
+  </view>
+
+  <view class="error" wx:if="{{errorMessage}}">{{errorMessage}}</view>
+</view>

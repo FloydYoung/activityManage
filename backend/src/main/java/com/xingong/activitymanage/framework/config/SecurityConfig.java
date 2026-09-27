@@ -54,6 +54,9 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login").permitAll()
+                        // 微信小程序登录入口：这两个接口本身就是「换取登录态」的入口，调用时尚无 token
+                        .requestMatchers("/api/auth/wx-login").permitAll()
+                        .requestMatchers("/api/auth/wx-bind").permitAll()
                         .requestMatchers("/files/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex

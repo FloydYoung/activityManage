@@ -55,11 +55,15 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException("账号已被禁用");
         }
 
-        List<SysRole> roles = sysRoleMapper.selectRolesByUserId(user.getId());
-        List<String> roleCodes = roles.stream()
+        List<String> roleCodes = sysRoleMapper.selectRolesByUserId(user.getId()).stream()
                 .map(SysRole::getRoleCode)
                 .collect(Collectors.toList());
 
+        return issueToken(user, roleCodes);
+    }
+
+    @Override
+    public String issueToken(SysUser user, List<String> roleCodes) {
         LoginUser loginUser = new LoginUser();
         loginUser.setUserId(user.getId());
         loginUser.setUsername(user.getUsername());

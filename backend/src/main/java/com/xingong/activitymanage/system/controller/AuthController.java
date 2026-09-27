@@ -6,7 +6,10 @@ import com.xingong.activitymanage.common.result.Result;
 import com.xingong.activitymanage.common.security.LoginUser;
 import com.xingong.activitymanage.common.security.SecurityUtils;
 import com.xingong.activitymanage.system.dto.LoginBody;
+import com.xingong.activitymanage.system.dto.WxBindBody;
+import com.xingong.activitymanage.system.dto.WxLoginBody;
 import com.xingong.activitymanage.system.service.AuthService;
+import com.xingong.activitymanage.system.service.WxAuthService;
 import com.xingong.activitymanage.system.vo.LoginVO;
 import com.xingong.activitymanage.system.vo.UserInfoVO;
 import jakarta.validation.Valid;
@@ -24,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final WxAuthService wxAuthService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, WxAuthService wxAuthService) {
         this.authService = authService;
+        this.wxAuthService = wxAuthService;
     }
 
     /**
@@ -36,6 +41,25 @@ public class AuthController {
     public Result<LoginVO> login(@Valid @RequestBody LoginBody loginBody) {
         String token = authService.login(loginBody.getUsername(), loginBody.getPassword());
         return Result.success("登录成功", new LoginVO(token));
+    }
+
+    /**
+     * 微信小程序登录：code → 已绑定的系统账号 → 与用户名密码登录相同的 JWT + Redis 登录态
+     */
+    @PostMapping("/wx-login")
+    public Result<LoginVO> wxLogin(@Valid @RequestBody WxLoginBody wxLoginBody) {
+        String token = wxAuthService.login(wxLoginBody.getCode());
+        return Result.success("登录成功", new LoginVO(token));
+    }
+
+    /**
+     * 微信首次绑定：微信身份 + 已有系统账号的用户名密码，绑定成功后直接登录
+     */
+    @PostMapping("/wx-bind")
+    public Result<LoginVO> wxBind(@Valid @RequestBody WxBindBody wxBindBody) {
+        String token = wxAuthService.bind(wxBindBody.getCode(), wxBindBody.getUsername(),
+                wxBindBody.getPassword());
+        return Result.success("绑定成功", new LoginVO(token));
     }
 
     /**

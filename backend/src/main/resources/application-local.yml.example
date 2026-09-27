@@ -16,3 +16,12 @@ spring:
 token:
   # JWT 签名密钥，至少 32 字符；生产环境务必替换为随机值
   secret: 'change-me-to-a-random-secret-at-least-32-chars'
+
+# 微信小程序登录
+# 本地开发（无真实小程序凭据）保持 resolver: dev，无需填 app-id / app-secret；
+# 接入真实小程序时改为 resolver: wechat 并填入下列两项（切勿提交到仓库）。
+wx:
+  miniprogram:
+    resolver: dev
+    app-id: ''
+    app-secret: ''
