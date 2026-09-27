@@ -1,0 +1,27 @@
+/* 单行快捷跳转条：比其下方的活动卡片明显更轻，避免整页变成「一排一样大的按钮」 */
+.qentry {
+  display: flex;
+  justify-content: space-between;
+}
+
+.qentry-item {
+  width: 23.5%;
+  height: 96rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-light);
+  border: 2rpx solid var(--color-primary-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qentry-item-hover {
+  background-color: #dfe9fd;
+}
+
+.qentry-text {
+  font-size: var(--fs-body);
+  font-weight: 500;
+  color: var(--color-primary);
+  white-space: nowrap;
+}

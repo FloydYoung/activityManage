@@ -1,0 +1,11 @@
+<view class="empty">
+  <!-- 图形由纯 CSS 绘制，不引入任何图标库 -->
+  <view class="empty-art">
+    <view class="empty-sheet">
+      <view class="empty-line"></view>
+      <view class="empty-line empty-line-short"></view>
+    </view>
+  </view>
+  <view class="empty-text">{{text}}</view>
+  <view class="empty-hint" wx:if="{{hint}}">{{hint}}</view>
+</view>

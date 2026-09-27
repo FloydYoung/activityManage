@@ -1,0 +1,227 @@
+/* ============================================================
+ * 全局样式与设计令牌（Design Token）
+ *
+ * 规则：
+ * 1. 颜色 / 间距 / 字号 / 圆角一律使用下方变量，页面与组件内不得写死色值；
+ * 2. 间距只用 8rpx 基准栅格（8/16/24/32/48/64），不出现无体系的零散数值；
+ * 3. 不引入任何 UI 框架，全部为原生 WXSS。
+ *
+ * 变量定义在 page 上，WXSS 自定义属性会沿节点树继承，
+ * 因此自定义组件内部（styleIsolation: isolated）同样可以使用 var()。
+ * ============================================================ */
+page {
+  /* ---------- 主色：校园科技蓝，只用于重点内容 ---------- */
+  --color-primary: #2563eb;
+  --color-primary-deep: #1d4ed8;
+  --color-primary-light: #eef3fe;
+  --color-primary-border: #c9dbfb;
+
+  /* ---------- 中性色：普通内容一律用中性色 ---------- */
+  --color-bg: #f4f6fa;
+  --color-card: #ffffff;
+  --color-text: #1a1d24;
+  --color-text-sub: #6b7280;
+  --color-text-muted: #9aa1ac;
+  --color-border: #e8eaf0;
+  --color-divider: #f1f3f7;
+
+  /* ---------- 语义色 ---------- */
+  --color-success: #16a34a;
+  --color-success-light: #e9f7ef;
+  --color-warning: #d97706;
+  --color-warning-light: #fdf3e3;
+  --color-danger: #dc2626;
+  --color-danger-light: #fdecec;
+  --color-neutral-light: #f1f3f7;
+
+  /* ---------- 间距（8rpx 基准） ---------- */
+  --space-xs: 8rpx;
+  --space-sm: 16rpx;
+  --space-md: 24rpx;
+  --space-lg: 32rpx;
+  --space-xl: 48rpx;
+  --space-2xl: 64rpx;
+
+  /* ---------- 字号 ---------- */
+  --fs-display: 44rpx;
+  --fs-title: 36rpx;
+  --fs-subtitle: 32rpx;
+  --fs-body: 28rpx;
+  --fs-caption: 24rpx;
+  --fs-tag: 20rpx;
+
+  /* ---------- 圆角与控件尺寸 ---------- */
+  --radius-sm: 8rpx;
+  --radius-md: 16rpx;
+  --radius-lg: 24rpx;
+  --radius-pill: 999rpx;
+  --btn-height: 88rpx;
+  --page-padding: 32rpx;
+
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica,
+    'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================
+ * 布局骨架
+ * ============================================================ */
+.page {
+  padding: var(--page-padding);
+  padding-bottom: var(--space-2xl);
+}
+
+/* 底部有固定操作条时，内容区留出安全距离 */
+.page-with-footer {
+  padding-bottom: 176rpx;
+}
+
+.card {
+  background-color: var(--color-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  margin-bottom: var(--space-md);
+  border: 2rpx solid var(--color-border);
+}
+
+.card-flat {
+  border: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ============================================================
+ * 文字层级
+ * ============================================================ */
+.text-title {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.text-subtitle {
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.text-body {
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+
+.text-sub {
+  font-size: var(--fs-body);
+  color: var(--color-text-sub);
+}
+
+.text-muted {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.text-primary {
+  color: var(--color-primary);
+}
+
+.ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ellipsis-2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ============================================================
+ * 状态标签（活动状态、角色等）
+ * ============================================================ */
+.tag {
+  display: inline-block;
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-tag);
+  line-height: 1.6;
+  background-color: var(--color-neutral-light);
+  color: var(--color-text-sub);
+}
+
+.tag-primary {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.tag-success {
+  background-color: var(--color-success-light);
+  color: var(--color-success);
+}
+
+.tag-warning {
+  background-color: var(--color-warning-light);
+  color: var(--color-warning);
+}
+
+.tag-danger {
+  background-color: var(--color-danger-light);
+  color: var(--color-danger);
+}
+
+/* ============================================================
+ * 按钮
+ * ============================================================ */
+.btn-primary,
+.btn-ghost,
+.btn-block {
+  border-radius: var(--radius-md);
+  font-size: var(--fs-subtitle);
+  height: var(--btn-height);
+  line-height: var(--btn-height);
+  padding: 0;
+}
+
+.btn-primary {
+  background-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.btn-primary[disabled] {
+  background-color: var(--color-primary-border);
+  color: #ffffff;
+}
+
+.btn-ghost {
+  background-color: var(--color-card);
+  color: var(--color-primary);
+  border: 2rpx solid var(--color-primary-border);
+}
+
+.btn-ghost[disabled] {
+  color: var(--color-text-muted);
+  border-color: var(--color-border);
+}
+
+/* 去掉小程序 button 默认的 1px 边框 */
+button::after {
+  border: none;
+}
+
+/* ============================================================
+ * 通用行（label / value）
+ * ============================================================ */
+.divider {
+  height: 2rpx;
+  background-color: var(--color-divider);
+  margin: var(--space-md) 0;
+}
+
+.text-center {
+  text-align: center;
+}

@@ -1,0 +1,25 @@
+<view class="acard" bindtap="onTap" hover-class="acard-hover" hover-stay-time="80">
+  <view class="acard-title ellipsis-2">{{activity.activityName}}</view>
+
+  <view class="acard-type" wx:if="{{typeName}}">{{typeName}}</view>
+
+  <view class="acard-info">
+    <view class="info-row">
+      <text class="info-label">时间</text>
+      <text class="info-value ellipsis">{{timeText}}</text>
+    </view>
+    <view class="info-row">
+      <text class="info-label">地点</text>
+      <text class="info-value ellipsis">{{placeText}}</text>
+    </view>
+  </view>
+
+  <!-- 推荐理由：直接来自推荐接口的 reasons，不本地编造 -->
+  <view class="acard-reason" wx:if="{{reason}}">{{reason}}</view>
+
+  <view class="acard-foot">
+    <view class="{{statusTheme}}" wx:if="{{showStatus}}">{{statusText}}</view>
+    <view class="tag tag-primary" wx:elif="{{badgeText}}">{{badgeText}}</view>
+    <view class="acard-more">查看详情 ›</view>
+  </view>
+</view>
