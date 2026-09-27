@@ -1,0 +1,89 @@
+.state-text {
+  padding: var(--space-2xl) 0;
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.eval-label {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.eval-activity {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.card-heading {
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: var(--space-sm);
+}
+
+.eval-stars {
+  display: flex;
+  align-items: center;
+}
+
+.eval-score {
+  margin-left: var(--space-sm);
+  font-size: var(--fs-body);
+  color: var(--color-text-sub);
+}
+
+.eval-content {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-body);
+  color: var(--color-text-sub);
+  line-height: 1.8;
+  word-break: break-all;
+}
+
+.eval-time {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.eval-note {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-tag);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.eval-textarea {
+  width: 100%;
+  height: 200rpx;
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  line-height: 1.6;
+}
+
+.eval-placeholder {
+  color: var(--color-text-muted);
+}
+
+.eval-count {
+  text-align: right;
+  font-size: var(--fs-tag);
+  color: var(--color-text-muted);
+}
+
+.eval-submit {
+  width: 100%;
+  margin-top: var(--space-sm);
+}
+
+.eval-tip {
+  margin-top: var(--space-md);
+  text-align: center;
+  font-size: var(--fs-tag);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}

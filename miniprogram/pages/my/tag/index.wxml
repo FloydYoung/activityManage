@@ -1,0 +1,63 @@
+<view class="page page-with-footer">
+
+  <view class="state-text" wx:if="{{loading}}">正在加载…</view>
+
+  <block wx:elif="{{errorMessage}}">
+    <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+  </block>
+
+  <block wx:else>
+    <!-- 兴趣标签 -->
+    <view class="card">
+      <view class="tag-head">
+        <text class="card-heading">兴趣标签</text>
+        <text class="tag-count">已选 {{interestCount}} 个</text>
+      </view>
+      <view class="tag-list" wx:if="{{interestOptions.length}}">
+        <view
+          class="chip {{item.selected ? 'chip-on' : ''}}"
+          wx:for="{{interestOptions}}"
+          wx:key="id"
+          data-type="interest"
+          data-index="{{index}}"
+          bindtap="onToggle"
+        >{{item.tagName}}</view>
+      </view>
+      <view class="tag-empty" wx:else>暂无兴趣标签可选</view>
+      <view class="tag-note">兴趣标签用于为你推荐更贴合的活动</view>
+    </view>
+
+    <!-- 技能标签 -->
+    <view class="card">
+      <view class="tag-head">
+        <text class="card-heading">技能标签</text>
+        <text class="tag-count">已选 {{skillCount}} 个</text>
+      </view>
+      <view class="tag-list" wx:if="{{skillOptions.length}}">
+        <view
+          class="chip {{item.selected ? 'chip-on' : ''}}"
+          wx:for="{{skillOptions}}"
+          wx:key="id"
+          data-type="skill"
+          data-index="{{index}}"
+          bindtap="onToggle"
+        >{{item.tagName}}</view>
+      </view>
+      <view class="tag-empty" wx:else>暂无技能标签可选</view>
+      <view class="tag-note">带有你技能标签的活动会在推荐中获得更高匹配度</view>
+    </view>
+
+    <view class="tag-tip">保存后未勾选的标签会被移除，可同时配置兴趣与技能标签</view>
+  </block>
+
+</view>
+
+<!-- 底部固定保存条 -->
+<view class="footer" wx:if="{{!loading && !errorMessage}}">
+  <button
+    class="btn-primary footer-btn"
+    disabled="{{saving}}"
+    bindtap="onSave"
+  >{{saving ? '保存中…' : '保存标签'}}</button>
+</view>

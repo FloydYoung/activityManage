@@ -1,0 +1,89 @@
+.list-page {
+  min-height: 100vh;
+  background-color: var(--color-bg);
+}
+
+/* 搜索区固定在页面顶部（非浮动），随页面一起滚动 */
+.search {
+  padding: var(--space-md) var(--page-padding) 0 var(--page-padding);
+  background-color: var(--color-bg);
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  height: 80rpx;
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-md);
+  background-color: var(--color-card);
+  border: 2rpx solid var(--color-border);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+
+.search-placeholder {
+  color: var(--color-text-muted);
+}
+
+.search-clear {
+  padding-left: var(--space-sm);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+/* 分类筛选：单行横向滚动 */
+.filter {
+  white-space: nowrap;
+  padding: var(--space-md) var(--page-padding) var(--space-xs) var(--page-padding);
+}
+
+.chip {
+  display: inline-block;
+  margin-right: var(--space-sm);
+  padding: 10rpx 28rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-card);
+  border: 2rpx solid var(--color-border);
+  color: var(--color-text-sub);
+  font-size: var(--fs-caption);
+}
+
+.chip-active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.list-body {
+  padding: var(--space-md) var(--page-padding) var(--space-2xl) var(--page-padding);
+}
+
+.list-count {
+  padding-bottom: var(--space-sm);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.list-footer {
+  padding: var(--space-md) 0;
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.retry-btn {
+  margin: 0 auto;
+  width: 240rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: var(--fs-body);
+}

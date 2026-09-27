@@ -1,0 +1,9 @@
+<view class="stars {{readonly ? 'stars-readonly' : ''}}">
+  <view
+    wx:for="{{starList}}"
+    wx:key="index"
+    class="star {{item.on ? 'star-on' : ''}}"
+    data-star="{{item.index}}"
+    bind:tap="onTap"
+  >{{item.on ? '★' : '☆'}}</view>
+</view>

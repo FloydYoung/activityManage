@@ -1,0 +1,64 @@
+<view class="page">
+
+  <!-- 工具条：课程数 + 导入入口 -->
+  <view class="card sched-bar">
+    <view class="sched-bar-info">
+      <view class="sched-bar-title">本学期课表</view>
+      <view class="sched-bar-sub" wx:if="{{courseCount}}">共 {{courseCount}} 门课程</view>
+      <view class="sched-bar-sub" wx:else>尚未导入课表</view>
+    </view>
+    <view class="sched-bar-btn" bindtap="onImport">{{importing ? '导入中…' : (courseCount ? '重新导入' : '导入课表')}}</view>
+  </view>
+
+  <view class="state-text" wx:if="{{loading && !courseCount}}">正在加载…</view>
+
+  <block wx:elif="{{errorMessage && !courseCount}}">
+    <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+  </block>
+
+  <empty-state
+    wx:elif="{{!courseCount}}"
+    text="尚未导入课表"
+    hint="从微信聊天记录中选择教务系统导出的课表文件（.xls / .xlsx / .html / .htm）"
+  />
+
+  <block wx:else>
+    <view class="sched-main">
+      <!-- 左侧节次列（固定在左侧，不随横向滚动移动） -->
+      <view class="sched-left">
+        <view class="sched-corner">节次</view>
+        <view class="sched-sec" wx:for="{{sections}}" wx:key="*this">第{{item}}节</view>
+      </view>
+
+      <!-- 右侧课表网格（横向滚动） -->
+      <scroll-view class="sched-scroll" scroll-x style="height:{{canvasHeight}}rpx;">
+        <view class="sched-canvas" style="width:{{canvasWidth}}rpx;height:{{canvasHeight}}rpx;">
+          <view class="sched-head-row">
+            <view class="sched-day" wx:for="{{weekdays}}" wx:key="value">{{item.label}}</view>
+          </view>
+
+          <view class="sched-row" wx:for="{{sections}}" wx:key="*this">
+            <view class="sched-cell" wx:for="{{weekdays}}" wx:for-item="day" wx:key="value"></view>
+          </view>
+
+          <!-- 课程块：与背景网格重叠，同一格内的多条课程（单双周拆分）合并为一块 -->
+          <view
+            class="sched-block"
+            wx:for="{{blocks}}"
+            wx:key="key"
+            style="{{item.style}}"
+            data-key="{{item.key}}"
+            bindtap="onBlockTap"
+          >
+            <view class="sched-block-name">{{item.title}}</view>
+            <view class="sched-block-extra" wx:if="{{item.extra}}">{{item.extra}}</view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="sched-tip">左右滑动可查看周末课程；点击课程格可查看教师、教室与上课周次</view>
+  </block>
+
+</view>

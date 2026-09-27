@@ -1,0 +1,32 @@
+<view class="mine-page">
+
+  <!-- 个人信息卡片 -->
+  <view class="profile">
+    <view class="profile-avatar">{{avatarChar}}</view>
+    <view class="profile-main">
+      <view class="profile-name">{{displayName}}</view>
+      <view class="profile-meta">{{username}}<text wx:if="{{userId}}"> · ID {{userId}}</text></view>
+    </view>
+    <view class="profile-role">{{roleText}}</view>
+  </view>
+
+  <!-- 分组入口 -->
+  <view class="group" wx:for="{{groups}}" wx:key="key" wx:for-item="group">
+    <view class="group-title">{{group.title}}</view>
+    <view class="group-body">
+      <view
+        class="row {{item.danger ? 'row-danger' : ''}}"
+        wx:for="{{group.items}}"
+        wx:key="key"
+        data-key="{{item.key}}"
+        bindtap="onItemTap"
+        hover-class="row-hover"
+        hover-stay-time="80"
+      >
+        <text class="row-text">{{item.title}}</text>
+        <text class="row-arrow">›</text>
+      </view>
+    </view>
+  </view>
+
+</view>

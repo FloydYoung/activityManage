@@ -1,0 +1,67 @@
+<view class="list-page">
+
+  <!-- 搜索 -->
+  <view class="search">
+    <view class="search-box">
+      <input
+        class="search-input"
+        type="text"
+        value="{{keyword}}"
+        placeholder="搜索活动名称"
+        placeholder-class="search-placeholder"
+        confirm-type="search"
+        bindinput="onKeywordInput"
+        bindconfirm="onKeywordConfirm"
+      />
+      <view class="search-clear" wx:if="{{keyword}}" bindtap="onClearKeyword">✕</view>
+    </view>
+  </view>
+
+  <!-- 分类筛选：类型来自后端字典，前端不写死 -->
+  <scroll-view class="filter" scroll-x="true">
+    <view
+      class="chip {{activeTypeId === null ? 'chip-active' : ''}}"
+      data-id="0"
+      bindtap="onTypeTap"
+    >全部</view>
+    <view
+      class="chip {{activeTypeId === item.id ? 'chip-active' : ''}}"
+      wx:for="{{types}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onTypeTap"
+    >{{item.typeName}}</view>
+  </scroll-view>
+
+  <view class="list-body">
+    <!-- 网络 / 业务错误（仅在没有任何数据可展示时整页提示） -->
+    <block wx:if="{{errorMessage}}">
+      <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+      <view class="retry-btn" bindtap="onRetry">重新加载</view>
+    </block>
+
+    <block wx:else>
+      <view class="list-count" wx:if="{{firstLoaded && list.length}}">共 {{total}} 个活动</view>
+
+      <activity-card
+        wx:for="{{list}}"
+        wx:key="id"
+        activity="{{item}}"
+        bind:select="onActivitySelect"
+      />
+
+      <empty-state
+        wx:if="{{firstLoaded && !list.length}}"
+        text="暂时没有可参加的活动"
+        hint="换一个关键词或活动类型试试"
+      />
+
+      <view class="list-footer" wx:if="{{list.length}}">
+        <text wx:if="{{loading}}">加载中…</text>
+        <text wx:elif="{{finished}}">没有更多了</text>
+        <text wx:else>上拉加载更多</text>
+      </view>
+    </block>
+  </view>
+
+</view>

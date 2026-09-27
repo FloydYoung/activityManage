@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "首页",
+  "usingComponents": {
+    "section-title": "/components/section-title/index",
+    "activity-card": "/components/activity-card/index",
+    "empty-state": "/components/empty-state/index",
+    "quick-entry": "/components/quick-entry/index"
+  }
+}

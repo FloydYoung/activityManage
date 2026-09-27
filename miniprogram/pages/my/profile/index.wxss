@@ -1,0 +1,189 @@
+.state-text {
+  padding: var(--space-2xl) 0;
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.retry-btn {
+  margin: 0 auto;
+  width: 240rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: var(--fs-body);
+}
+
+.card-heading {
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: var(--space-sm);
+}
+
+/* ---------- 基础信息 ---------- */
+.prof-name {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.prof-no {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-caption);
+  color: var(--color-text-sub);
+}
+
+.kv {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--space-sm) 0;
+}
+
+.kv + .kv {
+  border-top: 2rpx solid var(--color-divider);
+}
+
+.kv-label {
+  width: 152rpx;
+  flex-shrink: 0;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.kv-value {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+.prof-action {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-caption);
+  color: var(--color-primary);
+}
+
+/* ---------- 统计四宫格 ---------- */
+.stat-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.stat-item {
+  width: 25%;
+  text-align: center;
+  padding: var(--space-sm) 0;
+}
+
+.stat-value {
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.stat-unit {
+  margin-left: 4rpx;
+  font-size: var(--fs-tag);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.stat-label {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-tag);
+  color: var(--color-text-sub);
+}
+
+/* ---------- 类型分布 ---------- */
+.dist-row {
+  margin-bottom: var(--space-md);
+}
+
+.dist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-xs);
+}
+
+.dist-name {
+  font-size: var(--fs-caption);
+  color: var(--color-text-sub);
+}
+
+.dist-count {
+  font-size: var(--fs-tag);
+  color: var(--color-text-muted);
+}
+
+.dist-track {
+  height: 16rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-neutral-light);
+  overflow: hidden;
+}
+
+.dist-bar {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+}
+
+/* ---------- 标签 ---------- */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.chip {
+  padding: 12rpx 28rpx;
+  margin: 0 var(--space-sm) var(--space-sm) 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+}
+
+.prof-empty {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.prof-note {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-tag);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.prof-note-center {
+  text-align: center;
+}
+
+/* ---------- 底部操作 ---------- */
+.prof-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-sm);
+}
+
+.prof-btn {
+  width: 48.5%;
+  height: var(--btn-height);
+  line-height: var(--btn-height);
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: var(--fs-subtitle);
+  background-color: var(--color-card);
+}

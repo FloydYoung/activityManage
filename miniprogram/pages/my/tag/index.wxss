@@ -1,0 +1,95 @@
+.state-text {
+  padding: var(--space-2xl) 0;
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.retry-btn {
+  margin: 0 auto;
+  width: 240rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: var(--fs-body);
+}
+
+.tag-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.card-heading {
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.tag-count {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: var(--space-md);
+}
+
+/* 标签芯片：未选为中性色，选中为主色，避免整片彩色 */
+.chip {
+  padding: 12rpx 28rpx;
+  margin: 0 var(--space-sm) var(--space-sm) 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-neutral-light);
+  color: var(--color-text-sub);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+  border: 2rpx solid transparent;
+}
+
+.chip-on {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  border-color: var(--color-primary-border);
+}
+
+.tag-empty {
+  margin-top: var(--space-md);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.tag-note {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-tag);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.tag-tip {
+  font-size: var(--fs-tag);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* 底部固定保存条 */
+.footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: var(--space-md) var(--page-padding);
+  padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom));
+  background-color: var(--color-card);
+  border-top: 2rpx solid var(--color-border);
+}
+
+.footer-btn {
+  width: 100%;
+}

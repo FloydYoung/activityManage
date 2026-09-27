@@ -1,0 +1,64 @@
+<view class="page">
+
+  <view class="state-text" wx:if="{{loading}}">正在加载…</view>
+
+  <empty-state
+    wx:elif="{{errorMessage}}"
+    text="{{errorMessage}}"
+    hint="请返回上一页重新进入"
+  />
+
+  <block wx:else>
+    <!-- 活动信息 -->
+    <view class="card" bindtap="onActivityTap">
+      <view class="eval-label">评价活动</view>
+      <view class="eval-activity">{{activityName || '活动详情'}}</view>
+    </view>
+
+    <!-- 已评价：只读展示 -->
+    <view class="card" wx:if="{{evaluated}}">
+      <view class="card-heading">我的评价</view>
+      <view class="eval-stars">
+        <star-rating value="{{evaluation.rating}}" readonly />
+        <text class="eval-score">{{evaluation.rating}} 分</text>
+      </view>
+      <view class="eval-content" wx:if="{{evaluation.content}}">{{evaluation.content}}</view>
+      <view class="eval-time" wx:if="{{evaluationTimeText}}">评价于 {{evaluationTimeText}}</view>
+      <view class="eval-note">每个活动只能评价一次，已提交的评价不可修改</view>
+    </view>
+
+    <!-- 未评价：打分表单 -->
+    <block wx:else>
+      <view class="card">
+        <view class="card-heading">活动评分</view>
+        <view class="eval-stars">
+          <star-rating value="{{rating}}" bind:change="onRatingChange" />
+          <text class="eval-score" wx:if="{{ratingLabel}}">{{ratingLabel}}</text>
+        </view>
+        <view class="eval-note">评分必填（1~5 分）</view>
+      </view>
+
+      <view class="card">
+        <view class="card-heading">评价内容</view>
+        <textarea
+          class="eval-textarea"
+          value="{{content}}"
+          maxlength="500"
+          placeholder="说说你的参与感受（选填）"
+          placeholder-class="eval-placeholder"
+          bindinput="onContentInput"
+        />
+        <view class="eval-count">{{content.length}}/500</view>
+      </view>
+
+      <button
+        class="btn-primary eval-submit"
+        disabled="{{submitting || !rating}}"
+        bindtap="onSubmit"
+      >{{submitting ? '提交中…' : '提交评价'}}</button>
+
+      <view class="eval-tip">提交后由系统校验报名与签到情况，不符合条件时不会记入评价</view>
+    </block>
+  </block>
+
+</view>

@@ -1,0 +1,104 @@
+.mine-page {
+  padding: var(--page-padding);
+  padding-bottom: var(--space-2xl);
+}
+
+/* 个人信息卡片 */
+.profile {
+  display: flex;
+  align-items: center;
+  padding: var(--space-lg);
+  background-color: var(--color-card);
+  border: 2rpx solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.profile-avatar {
+  width: 112rpx;
+  height: 112rpx;
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-primary);
+  color: #ffffff;
+  font-size: 44rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-main {
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--space-md);
+}
+
+.profile-name {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.profile-meta {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.profile-role {
+  flex-shrink: 0;
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: var(--fs-tag);
+}
+
+/* 分组 */
+.group {
+  margin-top: var(--space-lg);
+}
+
+.group-title {
+  padding: 0 var(--space-xs) var(--space-sm) var(--space-xs);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.group-body {
+  background-color: var(--color-card);
+  border: 2rpx solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 104rpx;
+  padding: 0 var(--space-lg);
+}
+
+.row + .row {
+  border-top: 2rpx solid var(--color-divider);
+}
+
+.row-hover {
+  background-color: #fafbfe;
+}
+
+.row-text {
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+
+.row-arrow {
+  font-size: var(--fs-subtitle);
+  color: var(--color-text-muted);
+}
+
+.row-danger .row-text {
+  color: var(--color-danger);
+}

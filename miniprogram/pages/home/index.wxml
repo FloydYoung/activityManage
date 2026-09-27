@@ -1,0 +1,83 @@
+<view class="page">
+
+  <!-- ① 欢迎区域 -->
+  <view class="hero">
+    <view class="hero-role">{{roleText}}</view>
+    <view class="hero-greet">你好，{{displayName}}</view>
+    <view class="hero-sub">{{subGreeting}}</view>
+  </view>
+
+  <!-- ② 快捷入口 -->
+  <view class="quick-wrap">
+    <quick-entry items="{{quickEntries}}" bind:select="onQuickEntry" />
+  </view>
+
+  <!-- ③ 学生：为你推荐（快捷入口「推荐」滚动定位到这里） -->
+  <block wx:if="{{!isOwner}}">
+    <view id="recommend">
+      <section-title
+        title="为你推荐"
+        subtitle="依据兴趣标签、技能标签与历史参与排序，不符合报名条件的活动已由系统预先滤除"
+      />
+    </view>
+
+    <view class="loading-text" wx:if="{{listLoading}}">正在加载…</view>
+
+    <block wx:elif="{{recommendList.length}}">
+      <activity-card
+        wx:for="{{recommendList}}"
+        wx:key="activityId"
+        activity="{{item}}"
+        reason="{{item.reasons[0] || ''}}"
+        show-status="{{false}}"
+        badge-text="为你推荐"
+        bind:select="onActivitySelect"
+      />
+    </block>
+
+    <empty-state
+      wx:else
+      text="暂时没有可参加的活动"
+      hint="完善兴趣与技能标签后，这里会出现更贴合你的活动"
+    />
+  </block>
+
+  <!-- ③ 负责人：数据概览（占位数据，见 mock/home.js） -->
+  <block wx:if="{{isOwner}}">
+    <section-title title="数据概览" />
+
+    <view class="overview">
+      <view class="overview-stats">
+        <block wx:for="{{ownerStats}}" wx:key="key">
+          <view class="overview-divider" wx:if="{{index > 0}}"></view>
+          <view class="overview-item">
+            <view class="overview-value">{{item.value}}<text class="overview-unit">{{item.unit}}</text></view>
+            <view class="overview-label">{{item.label}}</view>
+          </view>
+        </block>
+      </view>
+      <view class="overview-note">{{mockNotice}}</view>
+    </view>
+  </block>
+
+  <!-- ④ 最新活动 / 我的活动 -->
+  <section-title title="{{latestTitle}}" action="查看全部" bind:action="goActivityTab" />
+
+  <view class="loading-text" wx:if="{{listLoading}}">正在加载…</view>
+
+  <block wx:elif="{{latestList.length}}">
+    <activity-card
+      wx:for="{{latestList}}"
+      wx:key="id"
+      activity="{{item}}"
+      bind:select="onActivitySelect"
+    />
+  </block>
+
+  <empty-state
+    wx:else
+    text="暂时没有可参加的活动"
+    hint="活动发布后会第一时间出现在这里"
+  />
+
+</view>
