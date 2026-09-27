@@ -84,9 +84,20 @@ const menus = [
     roles: ['ADMIN', 'ACTIVITY_OWNER', 'STUDENT'],
     children: [
       { path: '/activity', title: '活动列表' },
+      { path: '/student/recommend', title: '推荐活动', roles: ['STUDENT'] },
       { path: '/student/activity', title: '我的活动', roles: ['STUDENT'] },
       { path: '/student/schedule', title: '我的课表', roles: ['STUDENT'] },
       { path: '/system/activity-type', title: '活动类型' }
+    ]
+  },
+  {
+    path: '/my',
+    title: '我的',
+    icon: 'Star',
+    roles: ['STUDENT'],
+    children: [
+      { path: '/student/tag', title: '我的标签' },
+      { path: '/student/profile', title: '我的画像' }
     ]
   },
   { path: '/system/user', title: '系统用户', icon: 'User', roles: ['ADMIN'] }

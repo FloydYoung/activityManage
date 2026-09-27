@@ -92,6 +92,24 @@ const routes = [
         meta: { title: '我的课表' }
       },
       {
+        path: 'student/tag',
+        name: 'MyTag',
+        component: () => import('@/views/student/tag.vue'),
+        meta: { title: '我的标签' }
+      },
+      {
+        path: 'student/profile',
+        name: 'MyProfile',
+        component: () => import('@/views/student/profile.vue'),
+        meta: { title: '我的画像' }
+      },
+      {
+        path: 'student/recommend',
+        name: 'MyRecommend',
+        component: () => import('@/views/student/recommend.vue'),
+        meta: { title: '推荐活动' }
+      },
+      {
         path: 'system/activity-type',
         name: 'ActivityType',
         component: () => import('@/views/activity/type/index.vue'),

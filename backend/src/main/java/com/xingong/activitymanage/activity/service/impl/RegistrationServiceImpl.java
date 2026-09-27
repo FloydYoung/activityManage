@@ -72,7 +72,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         //    后续 countValidRegistration 将读到过期人数快照，导致并发超额。
         Activity activity = requireActivityExistsForUpdate(activityId);
         // 2. 学生身份（JWT → student，首个一致性读，快照建立在持锁之后，人数统计为最新已提交数据）
-        StudentVO student = requireCurrentStudent();
+        StudentVO student = getCurrentStudent();
         Long studentId = student.getId();
         // 3. 活动状态（仅已发布/进行中可报名）
         checkActivityStatus(activity);
@@ -107,7 +107,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Transactional
     public void cancel(Long activityId) {
         requireActivityExists(activityId);
-        Long studentId = requireCurrentStudent().getId();
+        Long studentId = getCurrentStudent().getId();
 
         Registration existing = registrationMapper.selectByActivityAndStudent(activityId, studentId);
         if (existing == null) {
@@ -122,7 +122,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     public MyRegistrationVO getMy(Long activityId) {
         requireActivityExists(activityId);
-        Long studentId = requireCurrentStudent().getId();
+        Long studentId = getCurrentStudent().getId();
 
         Registration existing = registrationMapper.selectByActivityAndStudent(activityId, studentId);
         MyRegistrationVO vo = new MyRegistrationVO();
@@ -140,19 +140,43 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     public ConflictCheckVO checkConflict(Long activityId) {
         Activity activity = requireActivityExists(activityId);
-        StudentVO student = requireCurrentStudent();
+        StudentVO student = getCurrentStudent();
         Long studentId = student.getId();
 
         List<ScheduleCourse> courses = scheduleMapper.selectCoursesByStudentId(studentId);
         boolean hasSchedule = courses != null && !courses.isEmpty();
 
-        List<ConflictVO> conflicts = new ArrayList<>(detectCourseConflicts(activity, courses));
-        conflicts.addAll(detectRegisteredActivityConflicts(activity, studentId));
-
         ConflictCheckVO vo = new ConflictCheckVO();
         vo.setHasSchedule(hasSchedule);
-        vo.setConflicts(conflicts);
+        vo.setConflicts(findTimeConflicts(activity, studentId));
         return vo;
+    }
+
+    // ---------- 可复用公共能力（供推荐等模块复用，口径与报名完全一致） ----------
+
+    @Override
+    public StudentVO getCurrentStudent() {
+        Long userId = SecurityUtils.getUserId();
+        StudentVO student = studentMapper.selectByUserId(userId);
+        if (student == null) {
+            throw new BusinessException("学生信息不存在");
+        }
+        return student;
+    }
+
+    @Override
+    public List<String> findRegistrationBlockers(Activity activity, StudentVO student) {
+        List<String> blockers = new ArrayList<>(signupTimeFailures(activity));
+        blockers.addAll(qualificationFailures(activity.getId(), student, student.getId()));
+        return blockers;
+    }
+
+    @Override
+    public List<ConflictVO> findTimeConflicts(Activity activity, Long studentId) {
+        List<ConflictVO> conflicts =
+                new ArrayList<>(detectCourseConflicts(activity, scheduleMapper.selectCoursesByStudentId(studentId)));
+        conflicts.addAll(detectRegisteredActivityConflicts(activity, studentId));
+        return conflicts;
     }
 
     @Override
@@ -181,33 +205,58 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /** 报名时间窗：signup_start_time <= now <= signup_end_time */
     private void checkSignupTime(Activity activity) {
+        List<String> failures = signupTimeFailures(activity);
+        if (!failures.isEmpty()) {
+            throw new BusinessException(failures.get(0));
+        }
+    }
+
+    /**
+     * 报名时间窗未满足的原因（按「尚未开始 → 已结束」顺序），满足则返回空集合。
+     * 抽为纯查询方法以便推荐模块复用同一口径。
+     */
+    private List<String> signupTimeFailures(Activity activity) {
+        List<String> failures = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime signupStart = activity.getSignupStartTime();
         LocalDateTime signupEnd = activity.getSignupEndTime();
         if (signupStart != null && now.isBefore(signupStart)) {
-            throw new BusinessException("当前尚未到报名时间");
+            failures.add("当前尚未到报名时间");
         }
         if (signupEnd != null && now.isAfter(signupEnd)) {
-            throw new BusinessException("当前报名时间已结束");
+            failures.add("当前报名时间已结束");
         }
+        return failures;
     }
 
     /** 资格校验：专业/年级/班级为「允许集合」（满足其一）；技能为「必须全部满足」 */
     private void checkQualifications(Long activityId, StudentVO student, Long studentId) {
+        List<String> failures = qualificationFailures(activityId, student, studentId);
+        if (!failures.isEmpty()) {
+            throw new BusinessException(failures.get(0));
+        }
+    }
+
+    /**
+     * 资格未满足的原因（按 专业 → 年级 → 班级 → 技能 顺序），满足则返回空集合。
+     * 抽为纯查询方法以便推荐模块复用同一口径（首项即原先抛出的那条提示，行为不变）。
+     */
+    private List<String> qualificationFailures(Long activityId, StudentVO student, Long studentId) {
+        List<String> failures = new ArrayList<>();
         // 专业
         List<Long> majorIds = activityMapper.selectMajorConditionIds(activityId);
         if (!majorIds.isEmpty() && !majorIds.contains(student.getMajorId())) {
-            throw new BusinessException("你的专业不符合该活动报名要求");
+            failures.add("你的专业不符合该活动报名要求");
         }
         // 年级
         List<Long> gradeIds = activityMapper.selectGradeConditionIds(activityId);
         if (!gradeIds.isEmpty() && !gradeIds.contains(student.getGradeId())) {
-            throw new BusinessException("你的年级不符合该活动报名要求");
+            failures.add("你的年级不符合该活动报名要求");
         }
         // 班级
         List<Long> classIds = activityMapper.selectClassConditionIds(activityId);
         if (!classIds.isEmpty() && !classIds.contains(student.getClassId())) {
-            throw new BusinessException("你的班级不符合该活动报名要求");
+            failures.add("你的班级不符合该活动报名要求");
         }
         // 技能：所有配置的技能标签都必须具备
         List<Long> skillIds = activityMapper.selectSkillConditionIds(activityId);
@@ -215,10 +264,12 @@ public class RegistrationServiceImpl implements RegistrationService {
             Set<Long> studentSkillTagIds = new HashSet<>(registrationMapper.selectStudentSkillTagIds(studentId));
             for (Long required : skillIds) {
                 if (!studentSkillTagIds.contains(required)) {
-                    throw new BusinessException("你的技能条件不符合该活动报名要求");
+                    failures.add("你的技能条件不符合该活动报名要求");
+                    break;
                 }
             }
         }
+        return failures;
     }
 
     /** 人数上限：0 不限；有效报名人数（status=1）达到上限则拒绝 */
@@ -343,13 +394,4 @@ public class RegistrationServiceImpl implements RegistrationService {
         return activity;
     }
 
-    /** 根据当前登录用户解析学生（含专业/年级/班级），防止前端伪造 studentId */
-    private StudentVO requireCurrentStudent() {
-        Long userId = SecurityUtils.getUserId();
-        StudentVO student = studentMapper.selectByUserId(userId);
-        if (student == null) {
-            throw new BusinessException("学生信息不存在");
-        }
-        return student;
-    }
 }

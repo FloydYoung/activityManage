@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.student.mapper.RecommendationMapper">
+
+    <!--
+      候选活动：只取已发布(2)/进行中(3)。该状态区间对全员可读（ActivityServiceImpl.checkReadable 的
+      学生分支即 status >= PUBLISHED），因此候选集天然满足活动可见性规则，无需再逐条判定可见性。
+      最终排序由 RecommendationServiceImpl 按评分决定，故此处不排序。
+    -->
+    <select id="selectCandidates" resultType="com.xingong.activitymanage.activity.vo.ActivityVO">
+        SELECT a.id, a.activity_name, a.type_id, t.type_name, a.description, a.location,
+               a.start_time, a.end_time, a.signup_start_time, a.signup_end_time,
+               a.max_participants, a.status, a.creator_id, a.create_time, a.update_time
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        WHERE a.status IN (2, 3)
+        ORDER BY a.id
+    </select>
+
+    <!-- 学生有效报名（status=1）的活动ID -->
+    <select id="selectRegisteredActivityIds" resultType="long">
+        SELECT r.activity_id
+        FROM registration r
+        WHERE r.student_id = #{studentId} AND r.status = 1
+    </select>
+
+    <!-- 学生历史已完成（活动 status=4）活动的类型分布 -->
+    <select id="selectFinishedTypeDistribution" resultType="com.xingong.activitymanage.student.vo.ActivityTypeCountVO">
+        SELECT a.type_id AS type_id, t.type_name AS type_name, COUNT(*) AS count
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        WHERE r.student_id = #{studentId} AND r.status = 1 AND a.status = 4
+        GROUP BY a.type_id, t.type_name
+        ORDER BY count DESC, a.type_id
+    </select>
+
+    <!-- 批量取候选活动的报名条件（一次查完，避免逐活动 N+1） -->
+    <select id="selectMajorConditionRefs" resultType="com.xingong.activitymanage.student.vo.ActivityConditionRefVO">
+        SELECT activity_id, major_id AS ref_id
+        FROM activity_major_condition
+        WHERE activity_id IN
+        <foreach collection="activityIds" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <select id="selectGradeConditionRefs" resultType="com.xingong.activitymanage.student.vo.ActivityConditionRefVO">
+        SELECT activity_id, grade_id AS ref_id
+        FROM activity_grade_condition
+        WHERE activity_id IN
+        <foreach collection="activityIds" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <select id="selectSkillConditionRefs" resultType="com.xingong.activitymanage.student.vo.ActivityConditionRefVO">
+        SELECT activity_id, tag_id AS ref_id
+        FROM activity_skill_condition
+        WHERE activity_id IN
+        <foreach collection="activityIds" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+</mapper>
