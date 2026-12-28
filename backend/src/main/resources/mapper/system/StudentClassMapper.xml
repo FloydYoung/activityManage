@@ -5,10 +5,12 @@
 
     <select id="selectClassList" resultType="com.xingong.activitymanage.system.vo.ClassVO">
         SELECT c.id, c.grade_id, c.class_name,
-               g.grade_name, g.major_id, m.major_name
+               g.grade_name, g.major_id, m.major_name,
+        <include refid="com.xingong.activitymanage.system.mapper.MajorMapper.orgColumns"/>
         FROM student_class c
         LEFT JOIN grade g ON g.id = c.grade_id
         LEFT JOIN major m ON m.id = g.major_id
+        <include refid="com.xingong.activitymanage.system.mapper.MajorMapper.orgJoins"/>
         <where>
             <if test="gradeId != null">AND c.grade_id = #{gradeId}</if>
         </where>
@@ -23,10 +25,12 @@
 
     <select id="selectClassById" resultType="com.xingong.activitymanage.system.vo.ClassVO">
         SELECT c.id, c.grade_id, c.class_name,
-               g.grade_name, g.major_id, m.major_name
+               g.grade_name, g.major_id, m.major_name,
+        <include refid="com.xingong.activitymanage.system.mapper.MajorMapper.orgColumns"/>
         FROM student_class c
         LEFT JOIN grade g ON g.id = c.grade_id
         LEFT JOIN major m ON m.id = g.major_id
+        <include refid="com.xingong.activitymanage.system.mapper.MajorMapper.orgJoins"/>
         WHERE c.id = #{id}
     </select>
 

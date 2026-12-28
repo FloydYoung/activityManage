@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.system.mapper.UserOrganizationMapper">
+    <select id="lockUser" resultType="long">
+        SELECT id FROM sys_user WHERE id = #{userId} FOR UPDATE
+    </select>
+    <select id="isStudent" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM student WHERE user_id = #{userId})
+            OR EXISTS(SELECT 1 FROM global_builtin_assignment ur JOIN builtin_global_role r ON ur.role_id = r.id
+                      WHERE ur.user_id = #{userId} AND r.role_code = 'STUDENT')
+    </select>
+    <select id="lockOrgStatus" resultType="int">
+        SELECT status FROM organization WHERE id = #{organizationId} FOR SHARE
+    </select>
+    <select id="lockMemberships" resultType="com.xingong.activitymanage.system.entity.UserOrganization">
+        SELECT id, user_id, organization_id, is_primary, status, create_time, update_time
+        FROM sys_user_organization WHERE user_id = #{userId} ORDER BY organization_id FOR UPDATE
+    </select>
+    <sql id="membership">
+        SELECT u.id AS user_id, u.username, u.real_name, o.id AS organization_id, o.org_name,
+               o.org_code, o.org_type, o.status AS organization_status, m.is_primary, m.status, 'MANUAL' AS source
+        FROM sys_user_organization m JOIN sys_user u ON u.id = m.user_id
+        JOIN organization o ON o.id = m.organization_id
+    </sql>
+    <select id="byUser" resultType="com.xingong.activitymanage.system.vo.UserOrganizationVO">
+        <include refid="membership"/> WHERE m.user_id = #{userId}
+        ORDER BY m.is_primary DESC, m.status DESC, m.id
+    </select>
+    <select id="byOrganization" resultType="com.xingong.activitymanage.system.vo.UserOrganizationVO">
+        <include refid="membership"/> WHERE m.organization_id = #{organizationId}
+        UNION ALL
+        SELECT u.id, u.username, u.real_name, o.id, o.org_name, o.org_code, o.org_type,
+               o.status, 0, u.status, 'ACADEMIC'
+        FROM student s JOIN sys_user u ON u.id = s.user_id
+        JOIN student_class c ON c.id = s.class_id JOIN grade g ON g.id = c.grade_id
+        JOIN major p ON p.id = g.major_id JOIN organization o ON o.id = p.organization_id
+        WHERE p.organization_id = #{organizationId}
+        ORDER BY user_id
+    </select>
+    <insert id="insert">
+        INSERT INTO sys_user_organization (user_id, organization_id, is_primary, status)
+        VALUES (#{userId}, #{organizationId}, #{isPrimary}, #{status})
+    </insert>
+    <update id="update">
+        UPDATE sys_user_organization SET organization_id = #{organizationId}, is_primary = #{isPrimary}, status = #{status}
+        WHERE id = #{id} AND user_id = #{userId}
+    </update>
+    <update id="clearPrimary">
+        UPDATE sys_user_organization SET is_primary = 0 WHERE user_id = #{userId} AND is_primary = 1
+    </update>
+    <delete id="remove">
+        DELETE FROM sys_user_organization WHERE user_id = #{userId} AND organization_id = #{organizationId}
+    </delete>
+</mapper>

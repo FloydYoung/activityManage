@@ -1,0 +1,129 @@
+<view class="page">
+
+  <section-title
+    title="校园综合发展画像"
+    subtitle="通过校园活动参与记录，了解自己在不同发展领域的参与情况。"
+  />
+
+  <view class="card growth-state" wx:if="{{growthLoading && !growth}}">正在加载成长画像…</view>
+
+  <block wx:elif="{{growthError && !growth}}">
+    <view class="card">
+      <empty-state text="{{growthError}}" hint="点击下方按钮重新加载" />
+      <view class="retry-btn" bindtap="onGrowthRetry">重新加载</view>
+    </view>
+  </block>
+
+  <block wx:elif="{{growth}}">
+    <view class="refresh-warn" wx:if="{{growthError}}">
+      <text class="refresh-warn-text">成长画像刷新失败，当前展示的是上次加载的数据</text>
+      <text class="refresh-warn-action" bindtap="onGrowthRetry">重试</text>
+    </view>
+
+    <block wx:if="{{growth.isEmpty}}">
+      <view class="card">
+        <empty-state
+          text="暂时还没有足够的活动参与记录"
+          hint="活动结束并满足出勤要求后，这里将展示你的成长画像。"
+        />
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="card growth-card">
+        <view class="growth-meta">
+          <text class="growth-year">统计年度 {{growth.year}}</text>
+          <text class="growth-grade" wx:if="{{growth.grade}}">{{growth.grade}}</text>
+          <text class="growth-status" wx:if="{{growth.dataStatus === 'PARTIAL'}}">部分维度数据不足</text>
+        </view>
+        <growth-radar
+          dimensions="{{growth.dimensions}}"
+          grade-average="{{growth.gradeAverage}}"
+        />
+      </view>
+
+      <view class="card growth-detail-card">
+        <view class="card-heading">各维度得分详情</view>
+        <view class="growth-dim" wx:for="{{growth.dimensions}}" wx:key="code">
+          <view class="growth-dim-head">
+            <text class="growth-dim-name">{{item.name}}</text>
+            <view class="growth-dim-scores">
+              <text class="growth-score" wx:if="{{item.hasScore}}">{{item.scoreText}} 分</text>
+              <text class="growth-score-empty" wx:else>暂无足够数据</text>
+              <text class="growth-grade-score" wx:if="{{growth.gradeAvailable && item.gradeScoreText}}">
+                年级 {{item.gradeScoreText}} 分
+              </text>
+            </view>
+          </view>
+
+          <view class="growth-indicators" wx:if="{{item.indicatorRows.length}}">
+            <view
+              class="growth-indicator"
+              wx:for="{{item.indicatorRows}}"
+              wx:for-item="indicator"
+              wx:key="name"
+            >
+              <text class="growth-indicator-value">{{indicator.valueText}}</text>
+              <text class="growth-indicator-target">目标 {{indicator.targetText}}</text>
+            </view>
+          </view>
+
+          <view class="growth-note" wx:if="{{item.note}}">{{item.note}}</view>
+          <view class="growth-note" wx:if="{{!item.available && !item.note}}">
+            该维度暂无足够数据，不按 0 分计算。
+          </view>
+        </view>
+      </view>
+
+      <section-title
+        title="我的活动参与分布"
+        subtitle="按已结束且满足出勤要求的活动统计。"
+      />
+      <view class="card">
+        <growth-donut
+          items="{{growth.activityTypeDistribution}}"
+          total="{{growth.totalParticipatedActivities}}"
+        />
+      </view>
+    </block>
+  </block>
+
+  <!-- 原有活动类型统计：口径与上方签到参与统计不同，保留独立展示 -->
+  <section-title
+    title="活动类型分布"
+    subtitle="统计全部已结束且有效参与的活动。"
+  />
+  <view class="card">
+    <view class="growth-state" wx:if="{{legacyLoading && !legacyLoaded}}">正在加载活动类型分布…</view>
+
+    <block wx:elif="{{legacyError && !hasTypeData}}">
+      <empty-state text="{{legacyError}}" hint="点击下方按钮重新加载" />
+      <view class="retry-btn" bindtap="onLegacyRetry">重新加载</view>
+    </block>
+
+    <block wx:else>
+      <view class="refresh-warn" wx:if="{{legacyError}}">
+        <text class="refresh-warn-text">活动类型分布刷新失败，当前展示的是上次加载的数据</text>
+        <text class="refresh-warn-action" bindtap="onLegacyRetry">重试</text>
+      </view>
+
+      <block wx:if="{{hasTypeData}}">
+        <view class="dist-row" wx:for="{{typeDistribution}}" wx:key="typeId">
+          <view class="dist-head">
+            <text class="dist-name">{{item.typeName}}</text>
+            <text class="dist-count">{{item.count}} 个</text>
+          </view>
+          <view class="dist-track">
+            <view class="dist-bar" style="width:{{item.percent}}%"></view>
+          </view>
+        </view>
+      </block>
+      <view class="prof-empty" wx:else>暂无已结束的活动，暂时无法生成类型分布</view>
+    </block>
+  </view>
+
+  <view class="growth-compare-note">
+    单次签到活动需签到，双签活动需完成签到及签退。
+  </view>
+
+</view>

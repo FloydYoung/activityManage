@@ -1,0 +1,13 @@
+<view class="poster-ph {{compact ? 'poster-ph-compact' : ''}}">
+  <view class="ph-sun"></view>
+  <view class="ph-cloud ph-cloud-a"></view>
+  <view class="ph-cloud ph-cloud-b"></view>
+  <view class="ph-line ph-line-a"></view>
+  <view class="ph-line ph-line-b"></view>
+  <view class="ph-dot ph-dot-a"></view>
+  <view class="ph-dot ph-dot-b"></view>
+  <view class="ph-dot ph-dot-c"></view>
+  <view class="ph-hill ph-hill-back"></view>
+  <view class="ph-hill ph-hill-front"></view>
+  <text class="ph-label" wx:if="{{showLabel}}">{{label}}</text>
+</view>

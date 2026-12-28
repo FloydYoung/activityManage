@@ -1,10 +1,9 @@
 <template>
   <div>
-    <el-card class="tip-card">
-      <div class="tip-text">
-        根据你的标签、专业年级和过往参与情况为你挑选的活动，已排除时间冲突和已报名的活动。
-      </div>
-    </el-card>
+    <PageHeader
+      title="推荐活动"
+      description="根据你的标签、专业年级和过往参与情况挑选，已排除时间冲突与已报名活动。"
+    />
 
     <el-card>
       <el-table v-loading="loading" :data="rows" border stripe>
@@ -17,6 +16,18 @@
           </template>
         </el-table-column>
         <el-table-column prop="location" label="地点" width="140" show-overflow-tooltip />
+        <el-table-column label="兴趣匹配" width="110" align="center">
+          <template #default="{ row }">
+            <el-tooltip
+              v-if="row.interestMatchScore > 0"
+              :content="(row.matchedInterestTags || []).join('、')"
+              placement="top"
+            >
+              <span class="match-score">{{ row.interestMatchScore }}%</span>
+            </el-tooltip>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="推荐分" width="90" align="center">
           <template #default="{ row }">
             <span class="score">{{ row.score }}</span>
@@ -51,6 +62,7 @@
 </template>
 
 <script setup>
+import PageHeader from '@/components/PageHeader.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { pageRecommendations } from '@/api/recommendation'
@@ -97,7 +109,11 @@ onMounted(loadData)
 }
 .score {
   font-weight: 600;
-  color: #409eff;
+  color: var(--brand-700);
+}
+.match-score {
+  color: #2e7d4f;
+  font-weight: 600;
 }
 .reason-tag {
   margin: 2px 6px 2px 0;

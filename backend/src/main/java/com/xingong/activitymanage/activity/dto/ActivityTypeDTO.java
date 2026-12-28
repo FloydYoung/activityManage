@@ -14,6 +14,8 @@ public class ActivityTypeDTO {
     private String typeName;
 
     private Integer sortOrder;
+    /** 0=停用，1=启用；新增为空时默认启用 */
+    private Integer status;
 
     public String getTypeCode() {
         return typeCode;
@@ -37,5 +39,13 @@ public class ActivityTypeDTO {
 
     public void setSortOrder(Integer sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
     }
 }

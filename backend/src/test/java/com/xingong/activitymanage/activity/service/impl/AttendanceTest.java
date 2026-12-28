@@ -1,6 +1,7 @@
 package com.xingong.activitymanage.activity.service.impl;
 
 import com.xingong.activitymanage.activity.service.AttendanceService;
+import com.xingong.activitymanage.activity.service.RegistrationService;
 import com.xingong.activitymanage.activity.vo.AttendanceCandidateVO;
 import com.xingong.activitymanage.activity.vo.AttendanceStatsVO;
 import com.xingong.activitymanage.activity.vo.MyAttendanceVO;
@@ -41,6 +42,9 @@ class AttendanceTest {
 
     @Autowired
     private AttendanceService attendanceService;
+
+    @Autowired
+    private RegistrationService registrationService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -121,6 +125,7 @@ class AttendanceTest {
             jdbcTemplate.update("DELETE FROM evaluation WHERE registration_id IN "
                     + "(SELECT id FROM registration WHERE activity_id=?)", aid);
             jdbcTemplate.update("DELETE FROM registration WHERE activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_change_log WHERE activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity WHERE id=?", aid);
         }
         for (long sid : studentIds) {
@@ -147,7 +152,7 @@ class AttendanceTest {
         long registrationId = createRegistration(activityId, studentId, 1);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
-        attendanceService.manualSignIn(activityId, registrationId);
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
 
         Long count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM attendance WHERE registration_id=?", Long.class, registrationId);
@@ -167,7 +172,7 @@ class AttendanceTest {
         long adminId = createUser();
 
         setAuth(adminId, "ADMIN");
-        attendanceService.manualSignIn(activityId, registrationId);
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
 
         Long count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM attendance WHERE registration_id=?", Long.class, registrationId);
@@ -183,10 +188,12 @@ class AttendanceTest {
         long registrationId = createRegistration(activityId, studentId, 1);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
-        attendanceService.manualSignIn(activityId, registrationId);
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> attendanceService.manualSignIn(activityId, registrationId));
+                () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
         assertEquals("该学生已签到", ex.getMessage());
+        AttendanceStatsVO stats = attendanceService.stats(activityId);
+        assertEquals(1, stats.getSigned(), "重复签到不能重复计数");
     }
 
     @Test
@@ -199,7 +206,7 @@ class AttendanceTest {
         long registrationId = createRegistration(activityId, studentId, 1);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
-        assertThrows(BusinessException.class, () -> attendanceService.manualSignIn(activityId, registrationId));
+        assertThrows(BusinessException.class, () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
     }
 
     @Test
@@ -211,7 +218,7 @@ class AttendanceTest {
         long registrationId = createRegistration(activityId, studentId, 1);
 
         setAuth(studentUserId, "STUDENT");
-        assertThrows(BusinessException.class, () -> attendanceService.manualSignIn(activityId, registrationId));
+        assertThrows(BusinessException.class, () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
     }
 
     @Test
@@ -221,7 +228,7 @@ class AttendanceTest {
 
         setAuth(ownerId, "ACTIVITY_OWNER");
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> attendanceService.manualSignIn(activityId, -1L));
+                () -> attendanceService.manualSignIn(activityId, -1L, "现场核实到场"));
         assertEquals("报名记录不存在", ex.getMessage());
     }
 
@@ -236,7 +243,7 @@ class AttendanceTest {
 
         setAuth(ownerId, "ACTIVITY_OWNER");
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> attendanceService.manualSignIn(activityId, otherRegistrationId));
+                () -> attendanceService.manualSignIn(activityId, otherRegistrationId, "现场核实到场"));
         assertEquals("报名记录不存在", ex.getMessage());
     }
 
@@ -250,7 +257,7 @@ class AttendanceTest {
 
         setAuth(ownerId, "ACTIVITY_OWNER");
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> attendanceService.manualSignIn(activityId, registrationId));
+                () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
         assertEquals("该学生报名已取消，无法签到", ex.getMessage());
     }
 
@@ -266,12 +273,12 @@ class AttendanceTest {
 
         setAuth(ownerId, "ACTIVITY_OWNER");
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> attendanceService.manualSignIn(activityId, registrationId));
+                () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
         assertEquals("活动尚未开始，无法签到", ex.getMessage());
     }
 
     @Test
-    void 活动已结束签到() {
+    void 活动已结束_允许补签() {
         long ownerId = createUser();
         String start = LocalDateTime.now().minusDays(3).format(FMT);
         String end = LocalDateTime.now().minusDays(2).format(FMT);
@@ -281,9 +288,103 @@ class AttendanceTest {
         long registrationId = createRegistration(activityId, studentId, 1);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE registration_id=?", Long.class, registrationId);
+        assertEquals(1L, count, "活动结束后应允许负责人补签");
+    }
+
+    @Test
+    void 活动归档签到_拒绝() {
+        long ownerId = createUser();
+        String start = LocalDateTime.now().minusDays(3).format(FMT);
+        String end = LocalDateTime.now().minusDays(2).format(FMT);
+        long activityId = createActivity(6, start, end, ownerId);
+        long studentUserId = createUser();
+        long studentId = createStudent(studentUserId);
+        long registrationId = createRegistration(activityId, studentId, 1);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> attendanceService.manualSignIn(activityId, registrationId));
-        assertEquals("活动已结束，无法签到", ex.getMessage());
+                () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
+        assertEquals("当前活动暂不可签到", ex.getMessage());
+    }
+
+    @Test
+    void 待确认报名签到_拒绝() {
+        long ownerId = createUser();
+        long activityId = createActivity(2, inProgressStart(), inProgressEnd(), ownerId);
+        long studentUserId = createUser();
+        long studentId = createStudent(studentUserId);
+        long registrationId = createRegistration(activityId, studentId, 2);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
+        assertEquals("该学生报名待确认，无法签到", ex.getMessage());
+    }
+
+    @Test
+    void 撤销签到_删除记录并写入变更日志() {
+        long ownerId = createUser();
+        long activityId = createActivity(2, inProgressStart(), inProgressEnd(), ownerId);
+        long studentUserId = createUser();
+        long studentId = createStudent(studentUserId);
+        long registrationId = createRegistration(activityId, studentId, 1);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
+        attendanceService.revokeSignIn(activityId, registrationId, "学生本人未到场，误签");
+
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE registration_id=?", Long.class, registrationId);
+        assertEquals(0L, count, "撤销后签到记录应删除");
+        Long logs = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM activity_change_log WHERE activity_id=? AND change_type='ATTENDANCE_CORRECTION'",
+                Long.class, activityId);
+        assertEquals(1L, logs, "撤销签到必须记录操作日志");
+    }
+
+    @Test
+    void 已签到报名_学生不可直接取消() {
+        long ownerId = createUser();
+        long activityId = createActivity(3, inProgressStart(), inProgressEnd(), ownerId);
+        long studentUserId = createUser();
+        long studentId = createStudent(studentUserId);
+        long registrationId = createRegistration(activityId, studentId, 1);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
+
+        setAuth(studentUserId, "STUDENT");
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> registrationService.cancel(activityId));
+        assertTrue(ex.getMessage().contains("已签到"));
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT status FROM registration WHERE id=?", Integer.class, registrationId),
+                "取消失败后报名必须仍为已报名");
+        assertEquals(1L, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE registration_id=?", Long.class, registrationId),
+                "取消失败不得删除签到记录");
+    }
+
+    @Test
+    void 撤销签到原因为空_拒绝且保留签到() {
+        long ownerId = createUser();
+        long activityId = createActivity(3, inProgressStart(), inProgressEnd(), ownerId);
+        long studentUserId = createUser();
+        long studentId = createStudent(studentUserId);
+        long registrationId = createRegistration(activityId, studentId, 1);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> attendanceService.revokeSignIn(activityId, registrationId, "   "));
+        assertEquals("撤销签到原因不能为空", ex.getMessage());
+        assertEquals(1L, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE registration_id=?", Long.class, registrationId),
+                "撤销失败后签到记录必须保留");
     }
 
     @Test
@@ -296,7 +397,7 @@ class AttendanceTest {
 
         setAuth(ownerId, "ACTIVITY_OWNER");
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> attendanceService.manualSignIn(activityId, registrationId));
+                () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
         assertEquals("当前活动暂不可签到", ex.getMessage());
     }
 
@@ -310,7 +411,7 @@ class AttendanceTest {
 
         setAuth(ownerId, "ACTIVITY_OWNER");
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> attendanceService.manualSignIn(activityId, registrationId));
+                () -> attendanceService.manualSignIn(activityId, registrationId, "现场核实到场"));
         assertEquals("当前活动暂不可签到", ex.getMessage());
     }
 
@@ -323,7 +424,7 @@ class AttendanceTest {
         long registrationId = createRegistration(activityId, studentId, 1);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
-        attendanceService.manualSignIn(activityId, registrationId);
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
 
         setAuth(studentUserId, "STUDENT");
         MyAttendanceVO vo = attendanceService.getMy(activityId);
@@ -359,7 +460,7 @@ class AttendanceTest {
         long registrationId = createRegistration(activityId, studentId, 1);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
-        attendanceService.manualSignIn(activityId, registrationId);
+        attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
 
         List<AttendanceCandidateVO> candidates = attendanceService.listCandidates(activityId, null);
         assertEquals(1, candidates.size());
@@ -477,8 +578,78 @@ class AttendanceTest {
 
         setAuth(ownerId, "ACTIVITY_OWNER");
         AttendanceStatsVO stats = attendanceService.stats(activityId);
-        assertEquals(1, stats.getRegistered(), "报名人数");
+        assertEquals(1, stats.getRegistered(), "有效报名人数");
         assertEquals(0, stats.getSigned(), "已签到人数");
         assertEquals(1, stats.getUnsigned(), "未签到人数");
+        assertEquals("0.0", stats.getRate().toPlainString(), "全部未签到签到率为 0");
+    }
+
+    @Test
+    void 签到统计_全部签到_签到率100() {
+        long ownerId = createUser();
+        long activityId = createActivity(2, inProgressStart(), inProgressEnd(), ownerId);
+        long r1 = createRegistration(activityId, createStudent(createUser()), 1);
+        long r2 = createRegistration(activityId, createStudent(createUser()), 1);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        attendanceService.manualSignIn(activityId, r1, "现场核实到场");
+        attendanceService.manualSignIn(activityId, r2, "现场核实到场");
+
+        AttendanceStatsVO stats = attendanceService.stats(activityId);
+        assertEquals(2, stats.getRegistered());
+        assertEquals(2, stats.getSigned());
+        assertEquals(0, stats.getUnsigned());
+        assertEquals("100.0", stats.getRate().toPlainString());
+    }
+
+    @Test
+    void 签到统计_部分签到_签到率保留一位小数() {
+        long ownerId = createUser();
+        long activityId = createActivity(2, inProgressStart(), inProgressEnd(), ownerId);
+        long r1 = createRegistration(activityId, createStudent(createUser()), 1);
+        createRegistration(activityId, createStudent(createUser()), 1);
+        createRegistration(activityId, createStudent(createUser()), 1);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        attendanceService.manualSignIn(activityId, r1, "现场核实到场");
+
+        AttendanceStatsVO stats = attendanceService.stats(activityId);
+        assertEquals(3, stats.getRegistered());
+        assertEquals(1, stats.getSigned());
+        assertEquals(2, stats.getUnsigned());
+        assertEquals("33.3", stats.getRate().toPlainString());
+    }
+
+    @Test
+    void 签到统计_零有效报名_不出现除零且排除已取消报名() {
+        long ownerId = createUser();
+        long activityId = createActivity(2, inProgressStart(), inProgressEnd(), ownerId);
+        long cancelledRegistrationId = createRegistration(activityId, createStudent(createUser()), 0);
+        // 历史异常数据：已取消报名仍残留签到记录。统计必须按有效报名口径排除。
+        jdbcTemplate.update("INSERT INTO attendance(registration_id, check_time, operator_id) VALUES(?, NOW(), ?)",
+                cancelledRegistrationId, ownerId);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        AttendanceStatsVO stats = attendanceService.stats(activityId);
+        assertEquals(0, stats.getRegistered());
+        assertEquals(0, stats.getSigned());
+        assertEquals(0, stats.getUnsigned());
+        assertEquals("0.0", stats.getRate().toPlainString());
+    }
+
+    @Test
+    void 签到统计_仅负责人或管理员可查看() {
+        long ownerId = createUser();
+        long otherOwnerId = createUser();
+        long activityId = createActivity(2, inProgressStart(), inProgressEnd(), ownerId);
+
+        setAuth(otherOwnerId, "ACTIVITY_OWNER");
+        assertThrows(BusinessException.class, () -> attendanceService.stats(activityId));
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        assertNotNull(attendanceService.stats(activityId));
+
+        setAuth(1L, "ADMIN");
+        assertNotNull(attendanceService.stats(activityId));
     }
 }

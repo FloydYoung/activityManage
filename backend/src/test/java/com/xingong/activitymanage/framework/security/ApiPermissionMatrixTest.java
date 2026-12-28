@@ -4,15 +4,23 @@ import com.xingong.activitymanage.activity.controller.ActivityController;
 import com.xingong.activitymanage.activity.controller.ActivityResultController;
 import com.xingong.activitymanage.activity.controller.ActivityTypeController;
 import com.xingong.activitymanage.activity.controller.AttendanceController;
+import com.xingong.activitymanage.activity.controller.CustomTagController;
+import com.xingong.activitymanage.activity.controller.DashboardController;
 import com.xingong.activitymanage.activity.controller.EvaluationController;
 import com.xingong.activitymanage.activity.controller.RegistrationController;
 import com.xingong.activitymanage.activity.controller.StudentActivityController;
+import com.xingong.activitymanage.ai.controller.AiGatewayController;
+import com.xingong.activitymanage.activity.controller.TagAdminController;
+import com.xingong.activitymanage.activity.controller.TagCategoryController;
 import com.xingong.activitymanage.activity.controller.TagController;
+import com.xingong.activitymanage.notice.controller.AnnouncementController;
+import com.xingong.activitymanage.notice.controller.NoticeController;
 import com.xingong.activitymanage.common.annotation.RequiresRole;
 import com.xingong.activitymanage.common.exception.BusinessException;
 import com.xingong.activitymanage.common.result.ResultCode;
 import com.xingong.activitymanage.common.security.LoginUser;
 import com.xingong.activitymanage.schedule.controller.ScheduleController;
+import com.xingong.activitymanage.student.controller.GrowthProfileController;
 import com.xingong.activitymanage.student.controller.RecommendationController;
 import com.xingong.activitymanage.student.controller.StudentProfileController;
 import com.xingong.activitymanage.student.controller.StudentTagController;
@@ -22,6 +30,7 @@ import com.xingong.activitymanage.system.controller.GradeController;
 import com.xingong.activitymanage.system.controller.MajorController;
 import com.xingong.activitymanage.system.controller.RoleController;
 import com.xingong.activitymanage.system.controller.StudentController;
+import com.xingong.activitymanage.system.controller.StudentImportController;
 import com.xingong.activitymanage.system.controller.SystemController;
 import com.xingong.activitymanage.system.controller.UserController;
 import org.junit.jupiter.api.AfterEach;
@@ -64,9 +73,14 @@ class ApiPermissionMatrixTest {
     /** 允许不带 @RequiresRole 的方法（匿名或仅需登录） */
     private static final Set<String> NO_ANNOTATION_ALLOWLIST =
             Set.of("AuthController#login", "AuthController#logout", "AuthController#info",
+                    // 小程序账号密码登录：与 login 同类，调用时尚无 token；
+                    // 学生 / 活动负责人角色由 WxAuthServiceImpl 内部校验。
+                    "AuthController#miniLogin",
                     // 微信登录入口：与 login 同类，调用时尚无 token，本身不承载角色语义；
                     // 其可进入的业务能力完全由签发出来的 JWT + Redis LoginUser 决定。
-                    "AuthController#wxLogin", "AuthController#wxBind");
+                    "AuthController#wxLogin", "AuthController#wxBind",
+                    // 当前登录用户修改密码：所有已登录角色可用，角色在 JWT 中已确定
+                    "AuthController#changePassword");
 
     /** 期望矩阵：Controller#方法 → 允许的角色集合 */
     private static final Map<String, Set<String>> EXPECTED = new LinkedHashMap<>();
@@ -80,6 +94,7 @@ class ApiPermissionMatrixTest {
         expect("ActivityController#create", A, O);
         expect("ActivityController#update", A, O);
         expect("ActivityController#delete", A, O);
+        expect("ActivityController#updateInterestTags", A, O);
         expect("ActivityController#page", A, O, S);
         expect("ActivityController#getDetail", A, O, S);
         expect("ActivityController#getConditions", A, O, S);
@@ -88,22 +103,49 @@ class ApiPermissionMatrixTest {
         expect("ActivityController#submit", A, O);
         expect("ActivityController#audit", A);
         expect("ActivityController#cancel", A, O);
+        expect("ActivityController#postpone", A, O);
+        expect("ActivityController#changeKeyInfo", A, O);
+        expect("ActivityController#archive", A, O);
+        expect("ActivityController#changes", A, O);
+        expect("ActivityController#stats", A, O);
+        expect("ActivityController#export", A, O);
+        // ---- 活动负责人 ----
+        expect("ActivityController#ownerCandidates", A);
+        expect("ActivityController#changeOwner", A);
+        expect("ActivityController#ownerHistory", A, O);
+        // ---- 活动海报 ----
+        expect("ActivityController#uploadPoster", A, O);
+        expect("ActivityController#deleteUnattachedPoster", A, O);
+        expect("ActivityController#attachPoster", A, O);
+        expect("ActivityController#removePoster", A, O);
+        // ---- 首页统计 ----
+        expect("DashboardController#stats", A, O);
+        expect("DashboardController#export", A, O);
         // ---- 报名 ----
         expect("RegistrationController#register", S);
         expect("RegistrationController#cancel", S);
+        expect("RegistrationController#confirm", S);
         expect("RegistrationController#getMy", S);
         expect("RegistrationController#checkConflict", S);
+        expect("RegistrationController#cancelByManager", A, O);
+        expect("RegistrationController#confirmByManager", A, O);
+        expect("RegistrationController#cancelPendingByManager", A, O);
         expect("RegistrationController#page", A, O);
+        expect("RegistrationController#stats", A, O);
+        expect("RegistrationController#export", A, O);
         // ---- 签到 ----
         expect("AttendanceController#candidates", A, O);
         expect("AttendanceController#manualSignIn", A, O);
         expect("AttendanceController#getMy", S);
         expect("AttendanceController#page", A, O);
         expect("AttendanceController#stats", A, O);
+        expect("AttendanceController#export", A, O);
+        expect("AttendanceController#revokeSignIn", A, O);
         // ---- 评价 ----
         expect("EvaluationController#create", S);
         expect("EvaluationController#getMy", S);
         expect("EvaluationController#page", A, O);
+        expect("EvaluationController#stats", A, O);
         // ---- 成果照片 ----
         expect("ActivityResultController#upload", A, O);
         expect("ActivityResultController#list", A, O, S);
@@ -112,7 +154,10 @@ class ApiPermissionMatrixTest {
         expect("StudentActivityController#page", S);
         expect("StudentTagController#getMyTags", S);
         expect("StudentTagController#updateMyTags", S);
+        expect("CustomTagController#classify", S);
+        expect("CustomTagController#save", S);
         expect("StudentProfileController#getMyProfile", S);
+        expect("GrowthProfileController#getProfile", S);
         expect("RecommendationController#recommend", S);
         expect("ScheduleController#importSchedule", S);
         expect("ScheduleController#getMySchedule", S);
@@ -124,6 +169,26 @@ class ApiPermissionMatrixTest {
         expect("ActivityTypeController#update", A);
         expect("ActivityTypeController#delete", A);
         expect("TagController#list", A, O, S);
+        expect("TagController#categoryList", A, O, S);
+        // AI 网关测试接口：仅 ADMIN，前端只调用 Spring Boot，不直连 Python AI 服务
+        expect("AiGatewayController#testGeneration", A);
+        expect("AiGatewayController#testStructuredGeneration", A);
+        // 活动策划助手与活动兴趣标签建议面向活动负责人；AI 连通性测试接口仍保持 ADMIN-only
+        expect("AiGatewayController#generateActivityPlan", A, O);
+        expect("AiGatewayController#generateActivityInterestTags", A, O);
+        expect("AiGatewayController#analyzeActivityFeedback", A, O);
+        // 标签管理走系统管理入口，仅 ADMIN
+        expect("TagAdminController#page", A);
+        expect("TagAdminController#getById", A);
+        expect("TagAdminController#add", A);
+        expect("TagAdminController#update", A);
+        expect("TagAdminController#delete", A);
+        expect("TagAdminController#review", A);
+        expect("TagCategoryController#list", A);
+        expect("TagCategoryController#getById", A);
+        expect("TagCategoryController#add", A);
+        expect("TagCategoryController#update", A);
+        expect("TagCategoryController#delete", A);
         // ---- 组织与用户管理（ADMIN-only）----
         expect("MajorController#list", A);
         expect("MajorController#getById", A);
@@ -142,9 +207,19 @@ class ApiPermissionMatrixTest {
         expect("ClassController#delete", A);
         expect("StudentController#page", A);
         expect("StudentController#getById", A);
+        expect("StudentController#profile", A);
+        expect("StudentController#pageActivities", A);
+        expect("StudentController#pageEvaluations", A);
         expect("StudentController#create", A);
         expect("StudentController#update", A);
         expect("StudentController#delete", A);
+        expect("StudentController#consistencyCheck", A);
+        expect("StudentImportController#template", A);
+        expect("StudentImportController#preview", A);
+        expect("StudentImportController#confirm", A);
+        expect("StudentImportController#result", A);
+        expect("StudentImportController#credentials", A);
+        expect("StudentImportController#failures", A);
         expect("UserController#page", A);
         expect("UserController#getById", A);
         expect("UserController#create", A);
@@ -155,19 +230,37 @@ class ApiPermissionMatrixTest {
         expect("UserController#assignRoles", A);
         expect("UserController#delete", A);
         expect("RoleController#list", A);
+        // ---- 公告管理（ADMIN）----
+        expect("AnnouncementController#page", A);
+        expect("AnnouncementController#detail", A);
+        expect("AnnouncementController#create", A);
+        expect("AnnouncementController#update", A);
+        expect("AnnouncementController#delete", A);
+        expect("AnnouncementController#preview", A);
+        expect("AnnouncementController#send", A);
+        // ---- 站内通知（仅本人数据）----
+        expect("NoticeController#page", A, O, S);
+        expect("NoticeController#unreadCount", A, O, S);
+        expect("NoticeController#markRead", A, O, S);
+        expect("NoticeController#markAllRead", A, O, S);
         // ---- 系统 ----
         expect("SystemController#dbCheck", A);
         expect("AuthController#adminOnly", A);
     }
 
     private static final List<Class<?>> CONTROLLERS = List.of(
+            AiGatewayController.class,
             ActivityController.class, ActivityResultController.class, ActivityTypeController.class,
-            AttendanceController.class, EvaluationController.class, RegistrationController.class,
-            StudentActivityController.class, TagController.class,
+            AttendanceController.class, DashboardController.class, EvaluationController.class, RegistrationController.class,
+            StudentActivityController.class, TagController.class, TagAdminController.class,
+            TagCategoryController.class, CustomTagController.class,
+            AnnouncementController.class, NoticeController.class,
             ScheduleController.class,
             RecommendationController.class, StudentProfileController.class, StudentTagController.class,
+            GrowthProfileController.class,
             AuthController.class, ClassController.class, GradeController.class, MajorController.class,
-            RoleController.class, StudentController.class, SystemController.class, UserController.class);
+            RoleController.class, StudentController.class, StudentImportController.class,
+            SystemController.class, UserController.class);
 
     @Autowired
     private RoleCheckAspect roleCheckAspect;
@@ -316,11 +409,14 @@ class ApiPermissionMatrixTest {
         }
 
         assertTrue(leaked.isEmpty(), "学生获得了非只读、非自助接口：" + leaked);
-        // 三端共用只读接口仅 6 个：活动列表/详情/条件、活动类型 page/{id}、标签列表、成果列表
+        // 三端共用接口：活动列表/详情/条件、活动类型 page/{id}、标签列表、成果列表、站内通知
         assertEquals(Set.of("ActivityController#page", "ActivityController#getDetail",
                         "ActivityController#getConditions", "ActivityTypeController#page",
                         "ActivityTypeController#getById", "TagController#list",
-                        "ActivityResultController#list"), studentEndpoints.stream()
+                        "TagController#categoryList",
+                        "ActivityResultController#list",
+                        "NoticeController#page", "NoticeController#unreadCount",
+                        "NoticeController#markRead", "NoticeController#markAllRead"), studentEndpoints.stream()
                 .filter(k -> EXPECTED.get(k).equals(Set.of(A, O, S)))
                 .collect(java.util.stream.Collectors.toCollection(TreeSet::new)));
     }
@@ -338,7 +434,7 @@ class ApiPermissionMatrixTest {
                 "StudentController#delete",
                 "UserController#page", "UserController#create", "UserController#resetPassword",
                 "UserController#assignRoles", "UserController#delete",
-                "RoleController#list", "SystemController#dbCheck");
+                "RoleController#list", "SystemController#dbCheck", "TagAdminController#review");
 
         for (String key : adminOnly) {
             Set<String> roles = EXPECTED.get(key);
@@ -354,7 +450,9 @@ class ApiPermissionMatrixTest {
         for (String key : List.of("RegistrationController#page", "AttendanceController#page",
                 "AttendanceController#stats", "AttendanceController#candidates",
                 "AttendanceController#manualSignIn", "EvaluationController#page",
-                "ActivityResultController#upload", "ActivityResultController#delete")) {
+                "ActivityResultController#upload", "ActivityResultController#delete",
+                "ActivityController#uploadPoster", "ActivityController#attachPoster",
+                "ActivityController#removePoster", "ActivityController#deleteUnattachedPoster")) {
             Set<String> roles = EXPECTED.get(key);
             assertNotNull(roles, key + " 必须登记在冻结矩阵中");
             assertTrue(!roles.contains(S), key + " 不应放开给学生");
@@ -362,15 +460,45 @@ class ApiPermissionMatrixTest {
     }
 
     @Test
+    void AI活动策划_管理员与活动负责人可用_学生不可用() throws Exception {
+        Method planner = null;
+        for (Method m : AiGatewayController.class.getDeclaredMethods()) {
+            if ("generateActivityPlan".equals(m.getName())) {
+                planner = m;
+                break;
+            }
+        }
+        assertNotNull(planner, "AI 活动策划接口必须存在");
+        RequiresRole annotation = planner.getAnnotation(RequiresRole.class);
+        assertNotNull(annotation, "AI 活动策划接口必须声明角色");
+        assertEquals(Set.of(A, O), Set.of(annotation.value()),
+                "AI 活动策划应向 ADMIN 与 ACTIVITY_OWNER 开放");
+
+        // 学生不能调用活动策划；未登录同样被拒绝
+        setAuth(S);
+        BusinessException denied = assertThrows(BusinessException.class,
+                () -> roleCheckAspect.checkRole(annotation));
+        assertEquals(ResultCode.FORBIDDEN.getCode(), denied.getCode());
+        SecurityContextHolder.clearContext();
+        BusinessException anonymous = assertThrows(BusinessException.class,
+                () -> roleCheckAspect.checkRole(annotation));
+        assertEquals(ResultCode.UNAUTHORIZED.getCode(), anonymous.getCode());
+
+        // AI 连通性测试接口必须继续保持 ADMIN-only，不能随策划助手一并放开
+        assertEquals(Set.of(A), EXPECTED.get("AiGatewayController#testGeneration"));
+        assertEquals(Set.of(A), EXPECTED.get("AiGatewayController#testStructuredGeneration"));
+    }
+
+    @Test
     void 冻结矩阵_接口总数与角色分布符合预期() {
-        assertEquals(73, EXPECTED.size(), "冻结矩阵条目数变化时必须同步更新本用例");
+        assertEquals(139, EXPECTED.size(), "冻结矩阵条目数变化时必须同步更新本用例");
         long adminOnly = EXPECTED.values().stream().filter(r -> r.equals(Set.of(A))).count();
         long adminOwner = EXPECTED.values().stream().filter(r -> r.equals(Set.of(A, O))).count();
         long studentOnly = EXPECTED.values().stream().filter(r -> r.equals(Set.of(S))).count();
         long shared = EXPECTED.values().stream().filter(r -> r.equals(Set.of(A, O, S))).count();
 
-        assertEquals(7, shared, "三端共用只读接口应为 7 个");
-        assertTrue(studentOnly >= 13, "学生自助接口不应少于 13 个，实际 " + studentOnly);
+        assertEquals(12, shared, "三端共用接口应为 12 个（含站内通知 4 个、标签分类字典 2 个）");
+        assertTrue(studentOnly >= 15, "学生自助接口不应少于 15 个，实际 " + studentOnly);
         assertTrue(adminOnly >= 25, "ADMIN 专属接口不应少于 25 个，实际 " + adminOnly);
         assertTrue(adminOwner >= 8, "ADMIN+负责人接口不应少于 8 个，实际 " + adminOwner);
         assertEquals(EXPECTED.size(), adminOnly + adminOwner + studentOnly + shared,

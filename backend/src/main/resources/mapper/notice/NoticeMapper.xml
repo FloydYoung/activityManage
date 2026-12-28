@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.notice.mapper.NoticeMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_notice (user_id, notice_type, title, content, biz_type, biz_id, read_status)
+        VALUES (#{userId}, #{noticeType}, #{title}, #{content}, #{bizType}, #{bizId}, 0)
+    </insert>
+
+    <insert id="insertAnnouncementBatch">
+        INSERT INTO sys_notice (user_id, notice_type, title, content, biz_type, biz_id, read_status)
+        VALUES
+        <foreach collection="userIds" item="userId" separator=",">
+            (#{userId}, 'ANNOUNCEMENT', #{title}, #{content}, 'ANNOUNCEMENT', #{announcementId}, 0)
+        </foreach>
+    </insert>
+
+    <select id="selectNoticeList" resultType="com.xingong.activitymanage.notice.vo.NoticeVO">
+        SELECT id, notice_type, title, content, biz_type, biz_id,
+               read_status, read_time, create_time
+        FROM sys_notice
+        WHERE user_id = #{userId}
+        <if test="readStatus != null">
+            AND read_status = #{readStatus}
+        </if>
+        <if test="noticeType != null and noticeType != ''">
+            AND notice_type = #{noticeType}
+        </if>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countNotice" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_notice
+        WHERE user_id = #{userId}
+        <if test="readStatus != null">
+            AND read_status = #{readStatus}
+        </if>
+        <if test="noticeType != null and noticeType != ''">
+            AND notice_type = #{noticeType}
+        </if>
+    </select>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.notice.entity.Notice">
+        SELECT id, user_id, notice_type, title, content, biz_type, biz_id,
+               read_status, read_time, create_time
+        FROM sys_notice
+        WHERE id = #{id}
+    </select>
+
+    <update id="markRead">
+        UPDATE sys_notice
+        SET read_status = 1, read_time = NOW()
+        WHERE id = #{id} AND user_id = #{userId} AND read_status = 0
+    </update>
+
+    <update id="markAllRead">
+        UPDATE sys_notice
+        SET read_status = 1, read_time = NOW()
+        WHERE user_id = #{userId} AND read_status = 0
+    </update>
+
+    <select id="countUnread" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_notice
+        WHERE user_id = #{userId} AND read_status = 0
+    </select>
+
+</mapper>

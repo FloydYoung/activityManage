@@ -245,7 +245,7 @@ class ActivityOwnershipTest {
         long activityId = createActivity(otherOwnerId, ActivityStatus.PUBLISHED);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
-        assertForbidden(() -> attendanceService.manualSignIn(activityId, 1L), "替他人活动代签到");
+        assertForbidden(() -> attendanceService.manualSignIn(activityId, 1L, "现场核实到场"), "替他人活动代签到");
     }
 
     @Test
@@ -275,7 +275,7 @@ class ActivityOwnershipTest {
         long activityId = createActivity(otherOwnerId, ActivityStatus.PUBLISHED);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
-        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{1, 2, 3});
+        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3});
         assertForbidden(() -> activityResultService.upload(activityId, file), "上传他人活动成果照片");
     }
 
@@ -287,7 +287,7 @@ class ActivityOwnershipTest {
 
         // 由他人上传一条成果，再由当前负责人尝试删除
         setAuth(otherOwnerId, "ACTIVITY_OWNER");
-        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{1});
+        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1});
         Long resultId = activityResultService.upload(activityId, file).getId();
 
         setAuth(ownerId, "ACTIVITY_OWNER");
@@ -340,9 +340,9 @@ class ActivityOwnershipTest {
         assertForbidden(() -> attendanceService.page(attendanceQuery(activityId)), "学生查看签到名单");
         assertForbidden(() -> attendanceService.stats(activityId), "学生查看签到统计");
         assertForbidden(() -> attendanceService.listCandidates(activityId, null), "学生查看代签到候选人");
-        assertForbidden(() -> attendanceService.manualSignIn(activityId, 1L), "学生代签到");
+        assertForbidden(() -> attendanceService.manualSignIn(activityId, 1L, "现场核实到场"), "学生代签到");
         assertForbidden(() -> evaluationService.page(evaluationQuery(activityId)), "学生查看评价列表");
-        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{1, 2, 3});
+        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3});
         assertForbidden(() -> activityResultService.upload(activityId, file), "学生上传成果照片");
         assertForbidden(() -> activityService.saveConditions(activityId, new com.xingong.activitymanage
                 .activity.dto.ActivityConditionDTO()), "学生修改活动条件");
@@ -355,7 +355,7 @@ class ActivityOwnershipTest {
         long activityId = createEndedActivity(ownerId);
 
         setAuth(ownerId, "ACTIVITY_OWNER");
-        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{1});
+        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1});
         activityResultService.upload(activityId, file);
 
         setAuth(studentUserId, "STUDENT");

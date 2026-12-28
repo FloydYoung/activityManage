@@ -27,4 +27,7 @@ public interface ActivityTypeMapper {
 
     /** 查询被引用的业务表名（非空表示有关联，禁止删除） */
     List<String> checkRefs(Long id);
+
+    /** 引用该类型的活动数量 */
+    long countActivityRefs(Long id);
 }

@@ -6,6 +6,7 @@ import com.xingong.activitymanage.activity.service.RegistrationService;
 import com.xingong.activitymanage.activity.vo.ActivityVO;
 import com.xingong.activitymanage.activity.vo.TagVO;
 import com.xingong.activitymanage.common.dto.PageQuery;
+import com.xingong.activitymanage.common.exception.BusinessException;
 import com.xingong.activitymanage.common.result.PageResult;
 import com.xingong.activitymanage.student.constant.RecommendationScore;
 import com.xingong.activitymanage.student.mapper.RecommendationMapper;
@@ -66,7 +67,10 @@ public class RecommendationServiceImpl implements RecommendationService {
         Set<Long> registeredIds = new HashSet<>(nullSafe(recommendationMapper.selectRegisteredActivityIds(studentId)));
         Map<Long, ActivityTypeCountVO> historyByType = historyByType(studentId);
 
-        List<TagVO> interestTags = studentTagService.listTagsOf(studentId, TagType.INTEREST);
+        // 只使用本人、有效且审核通过的兴趣标签参与匹配；技能标签不参与兴趣匹配
+        List<TagVO> interestTags = studentTagService.listTagsOf(studentId, TagType.INTEREST).stream()
+                .filter(this::isPublicTag)
+                .toList();
         List<TagVO> skillTags = studentTagService.listTagsOf(studentId, TagType.SKILL);
 
         List<Long> activityIds = new ArrayList<>();
@@ -76,6 +80,7 @@ public class RecommendationServiceImpl implements RecommendationService {
         Map<Long, Set<Long>> majorRefs = groupRefs(recommendationMapper.selectMajorConditionRefs(activityIds));
         Map<Long, Set<Long>> gradeRefs = groupRefs(recommendationMapper.selectGradeConditionRefs(activityIds));
         Map<Long, Set<Long>> skillRefs = groupRefs(recommendationMapper.selectSkillConditionRefs(activityIds));
+        Map<Long, Set<Long>> interestRefs = groupRefs(recommendationMapper.selectInterestTagRefs(activityIds));
 
         LocalDateTime now = LocalDateTime.now();
         List<RecommendationVO> scored = new ArrayList<>();
@@ -93,15 +98,24 @@ public class RecommendationServiceImpl implements RecommendationService {
             if (!registrationService.findRegistrationBlockers(activity, student).isEmpty()) {
                 continue;
             }
-            // 排除：与课表课程或已报名活动时间冲突 —— 复用报名同一套冲突算法
-            if (!registrationService.findTimeConflicts(activity, studentId).isEmpty()) {
+            // 排除：与课表课程或已报名活动时间冲突 —— 复用报名同一套冲突算法。
+            // 活动日期落在已配置学期之外时无法判定冲突（无法判定 ≠ 无冲突）：
+            // 推荐场景直接不推荐该活动，避免整个推荐列表因单个活动失败；
+            // 报名/确认/延期/关键信息变更仍会在提交入口明确报错，不会静默放行。
+            try {
+                if (!registrationService.findTimeConflicts(activity, studentId).isEmpty()) {
+                    continue;
+                }
+            } catch (BusinessException e) {
                 continue;
             }
             scored.add(score(candidate, student, interestTags, skillTags, majorRefs, gradeRefs, skillRefs,
-                    historyByType));
+                    interestRefs, historyByType));
         }
 
         scored.sort(Comparator.comparingInt(RecommendationVO::getScore).reversed()
+                // 总分相同再比较原始兴趣匹配度，避免折算分取整造成高匹配活动靠后
+                .thenComparing(Comparator.comparingInt(RecommendationVO::getInterestMatchScore).reversed())
                 .thenComparing(RecommendationVO::getStartTime, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(RecommendationVO::getActivityId));
 
@@ -120,16 +134,17 @@ public class RecommendationServiceImpl implements RecommendationService {
                                    Map<Long, Set<Long>> majorRefs,
                                    Map<Long, Set<Long>> gradeRefs,
                                    Map<Long, Set<Long>> skillRefs,
+                                   Map<Long, Set<Long>> interestRefs,
                                    Map<Long, ActivityTypeCountVO> historyByType) {
         int score = 0;
         List<String> reasons = new ArrayList<>();
 
-        // 一、兴趣标签匹配
-        for (TagVO tag : interestTags) {
-            if (matchesInterest(activity, tag.getTagName())) {
-                score += RecommendationScore.INTEREST_MATCH_SCORE;
-                reasons.add("与你的兴趣标签「" + tag.getTagName() + "」匹配");
-            }
+        // 一、兴趣标签匹配：学生兴趣标签与活动兴趣标签的 Jaccard 匹配度
+        InterestMatch interestMatch = interestMatch(activity.getId(), interestTags, interestRefs);
+        if (interestMatch.score() > 0) {
+            score += (int) Math.round(interestMatch.score()
+                    * RecommendationScore.INTEREST_MATCH_SCORE / 100.0D);
+            reasons.add(interestMatch.reason());
         }
 
         // 二、技能匹配：活动要求的技能条件与本人技能标签有交集
@@ -171,30 +186,89 @@ public class RecommendationServiceImpl implements RecommendationService {
         vo.setEndTime(activity.getEndTime());
         vo.setLocation(activity.getLocation());
         vo.setScore(score);
+        vo.setInterestMatchScore(interestMatch.score());
+        vo.setMatchedInterestTags(interestMatch.matchedTags());
+        vo.setInterestMatchReason(interestMatch.score() > 0 ? interestMatch.reason() : null);
         vo.setReasons(reasons);
         return vo;
     }
 
     /**
-     * 兴趣匹配：活动类型名包含兴趣标签名，或活动名称/简介中出现该兴趣标签名。
+     * 兴趣匹配：学生有效兴趣标签集合与活动有效兴趣标签集合的 Jaccard 相似度。
      *
-     * <p>现有 24 张表内没有「活动-兴趣标签」关联表，因此兴趣匹配以文本命中为准；
-     * 技能维度已由 activity_skill_condition 精确关联，不在此处重复。</p>
+     * <p>匹配度 = 交集 / 并集 × 100，四舍五入为整数；任一集合为空时匹配度为 0，
+     * 不使用活动名称/简介文本猜测，也不读取技能条件。</p>
      */
-    private boolean matchesInterest(ActivityVO activity, String tagName) {
-        if (tagName == null || tagName.isBlank()) {
-            return false;
+    private InterestMatch interestMatch(Long activityId, List<TagVO> studentInterestTags,
+                                        Map<Long, Set<Long>> interestRefs) {
+        Set<Long> activityTagIds = interestRefs.getOrDefault(activityId, Collections.emptySet());
+        if (studentInterestTags.isEmpty() || activityTagIds.isEmpty()) {
+            return InterestMatch.NONE;
         }
-        String typeName = activity.getTypeName();
-        if (typeName != null && typeName.contains(tagName)) {
-            return true;
+        Set<Long> studentTagIds = new HashSet<>();
+        for (TagVO tag : studentInterestTags) {
+            if (tag.getId() != null) {
+                studentTagIds.add(tag.getId());
+            }
         }
-        String activityName = activity.getActivityName();
-        if (activityName != null && activityName.contains(tagName)) {
-            return true;
+        if (studentTagIds.isEmpty()) {
+            return InterestMatch.NONE;
         }
-        String description = activity.getDescription();
-        return description != null && description.contains(tagName);
+
+        Set<Long> intersection = new HashSet<>(studentTagIds);
+        intersection.retainAll(activityTagIds);
+        if (intersection.isEmpty()) {
+            return InterestMatch.NONE;
+        }
+        int score = jaccardScore(studentTagIds, activityTagIds);
+
+        List<String> matchedTags = new ArrayList<>();
+        for (TagVO tag : studentInterestTags) {
+            if (tag.getId() != null && intersection.contains(tag.getId())) {
+                matchedTags.add(tag.getTagName());
+            }
+        }
+        String reason = "与你的" + intersection.size() + "项兴趣标签相匹配";
+        return new InterestMatch(score, matchedTags, reason);
+    }
+
+    /**
+     * Jaccard 匹配度（0～100）：两侧先按 ID 去重；任一集合为空返回 0。
+     * 独立为包内静态方法，便于直接验证重复数据与空集合规则。
+     */
+    static int jaccardScore(java.util.Collection<Long> studentTagIds,
+                            java.util.Collection<Long> activityTagIds) {
+        Set<Long> studentSet = new HashSet<>();
+        for (Long id : studentTagIds) {
+            if (id != null) {
+                studentSet.add(id);
+            }
+        }
+        Set<Long> activitySet = new HashSet<>();
+        for (Long id : activityTagIds) {
+            if (id != null) {
+                activitySet.add(id);
+            }
+        }
+        if (studentSet.isEmpty() || activitySet.isEmpty()) {
+            return 0;
+        }
+        Set<Long> intersection = new HashSet<>(studentSet);
+        intersection.retainAll(activitySet);
+        Set<Long> union = new HashSet<>(studentSet);
+        union.addAll(activitySet);
+        return (int) Math.round(intersection.size() * 100.0D / union.size());
+    }
+
+    private boolean isPublicTag(TagVO tag) {
+        return tag != null
+                && tag.getStatus() != null && tag.getStatus() == 1
+                && tag.getReviewStatus() != null && tag.getReviewStatus() == 1;
+    }
+
+    private record InterestMatch(int score, List<String> matchedTags, String reason) {
+        private static final InterestMatch NONE =
+                new InterestMatch(0, Collections.emptyList(), null);
     }
 
     /** 活动技能条件 ∩ 本人技能标签，返回匹配到的标签名（按标签ID排序） */

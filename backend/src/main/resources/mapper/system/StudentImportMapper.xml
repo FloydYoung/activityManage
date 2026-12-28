@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.system.mapper.StudentImportMapper">
+
+    <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student_import_batch
+            (batch_no, admin_user_id, status, expires_at, source_filename, file_size,
+             file_sha256, total_count, success_count, skipped_count, failed_count)
+        VALUES
+            (#{batchNo}, #{adminUserId}, #{status}, #{expiresAt}, #{sourceFilename},
+             #{fileSize}, #{fileSha256}, #{totalCount}, #{successCount},
+             #{skippedCount}, #{failedCount})
+    </insert>
+
+    <insert id="insertRows">
+        INSERT INTO student_import_row
+            (batch_id, row_num, student_no, real_name, phone, major_name, grade_name,
+             class_name, class_id, status, message)
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.batchId}, #{row.rowNum}, #{row.studentNo}, #{row.realName}, #{row.phone},
+             #{row.majorName}, #{row.gradeName}, #{row.className}, #{row.classId},
+             #{row.status}, #{row.message})
+        </foreach>
+    </insert>
+
+    <select id="selectBatchByNo"
+            resultType="com.xingong.activitymanage.system.entity.StudentImportBatch">
+        SELECT id, batch_no, admin_user_id, status, expires_at, source_filename, file_size,
+               file_sha256, total_count, success_count, skipped_count, failed_count,
+               error_message, processing_started_at, completed_at, credential_downloaded_at,
+               credential_deleted_at, created_at
+        FROM student_import_batch
+        WHERE batch_no = #{batchNo}
+    </select>
+
+    <select id="selectRowsByBatchId"
+            resultType="com.xingong.activitymanage.system.entity.StudentImportRow">
+        SELECT id, batch_id, row_num, student_no, real_name, phone, major_name, grade_name,
+               class_name, class_id, status, message, student_id, user_id,
+               credential_ciphertext, credential_downloaded_at, credential_deleted_at, created_at
+        FROM student_import_row
+        WHERE batch_id = #{batchId}
+        ORDER BY row_num
+    </select>
+
+    <update id="markProcessing">
+        UPDATE student_import_batch
+        SET status = 'PROCESSING', processing_started_at = #{now}
+        WHERE batch_no = #{batchNo}
+          AND status = 'PREVIEW'
+          AND expires_at &gt; #{now}
+    </update>
+
+    <update id="updateRowResult">
+        UPDATE student_import_row
+        SET status = #{status},
+            message = #{message},
+            student_id = #{studentId},
+            user_id = #{userId},
+            credential_ciphertext = #{credentialCiphertext}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateBatchCompleted">
+        UPDATE student_import_batch
+        SET status = 'COMPLETED',
+            success_count = #{successCount},
+            skipped_count = #{skippedCount},
+            failed_count = #{failedCount},
+            completed_at = #{completedAt}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateBatchFailed">
+        UPDATE student_import_batch
+        SET status = 'FAILED',
+            error_message = #{errorMessage},
+            completed_at = #{completedAt}
+        WHERE id = #{id}
+    </update>
+
+    <update id="markCredentialDownloaded">
+        UPDATE student_import_batch
+        SET credential_downloaded_at = #{downloadedAt}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteExpiredBatches">
+        DELETE FROM student_import_batch
+        WHERE expires_at &lt; #{now}
+    </delete>
+
+</mapper>

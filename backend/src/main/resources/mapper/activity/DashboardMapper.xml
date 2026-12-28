@@ -1,0 +1,387 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.DashboardMapper">
+
+    <sql id="owned">
+        ${alias}.creator_id = #{owner.userId}
+        AND (NOT EXISTS (SELECT 1 FROM activity_organization link WHERE link.activity_id=${alias}.id)
+            OR EXISTS (SELECT 1 FROM activity_organization link WHERE link.activity_id=${alias}.id
+                       AND link.organization_id=#{owner.organizationId}))
+    </sql>
+    <sql id="creatorScope">
+        <where>
+                <include refid="owned"><property name="alias" value="a"/></include>
+        </where>
+    </sql>
+
+    <select id="countActivities" resultType="long">
+        SELECT COUNT(*) FROM activity a
+        <include refid="creatorScope"/>
+    </select>
+
+    <select id="countPublishedActivities" resultType="long">
+        SELECT COUNT(*) FROM activity a
+        WHERE a.status IN (2, 3, 4, 6)
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+    </select>
+
+    <select id="countValidRegistrations" resultType="long">
+        SELECT COUNT(*)
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        WHERE r.status = 1
+          AND a.status &lt;&gt; 5
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+    </select>
+
+    <select id="countDistinctValidStudents" resultType="long">
+        SELECT COUNT(DISTINCT r.student_id)
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        WHERE r.status = 1
+          AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+    </select>
+
+    <select id="countRegistrations" resultType="long">
+        SELECT COUNT(*)
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        <where>
+                AND <include refid="owned"><property name="alias" value="a"/></include>
+            <if test="status != null">
+                AND r.status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <select id="countCheckedIn" resultType="long">
+        SELECT COUNT(*)
+        FROM attendance att
+        INNER JOIN registration r ON r.id = att.registration_id
+        INNER JOIN activity a ON a.id = r.activity_id
+        WHERE r.status=1 AND a.status &lt;&gt; 5 AND <include refid="owned"><property name="alias" value="a"/></include>
+    </select>
+
+    <!-- 报名率分母：已取消活动的容量不再属于当前可运营容量 -->
+    <select id="sumLimitedCapacity" resultType="long">
+        SELECT COALESCE(SUM(CASE WHEN a.max_participants &gt; 0 THEN a.max_participants ELSE 0 END), 0)
+        FROM activity a
+        WHERE a.status &lt;&gt; 5
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+    </select>
+
+    <select id="selectStatusDistribution"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
+        SELECT CASE a.status
+                   WHEN 0 THEN '草稿'
+                   WHEN 1 THEN '待审核'
+                   WHEN 2 THEN '已发布'
+                   WHEN 3 THEN '进行中'
+                   WHEN 4 THEN '已结束'
+                   WHEN 5 THEN '已取消'
+                   WHEN 6 THEN '已归档'
+                   ELSE '未知' END AS name,
+               COUNT(*) AS value
+        FROM activity a
+        <include refid="creatorScope"/>
+        GROUP BY a.status
+        ORDER BY a.status
+    </select>
+
+    <select id="selectTypeDistribution"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.TypeMetricVO">
+        SELECT COALESCE(t.type_name, '未分类') AS name,
+               COUNT(DISTINCT a.id) AS activity_count,
+               COALESCE(SUM(CASE WHEN r.status = 1 AND a.status &lt;&gt; 5 THEN 1 ELSE 0 END), 0) AS registration_count,
+               COUNT(DISTINCT att.registration_id) AS checked_in_count
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        LEFT JOIN registration r ON r.activity_id = a.id
+        LEFT JOIN attendance att ON att.registration_id = r.id AND r.status = 1
+        <include refid="creatorScope"/>
+        GROUP BY a.type_id, t.type_name
+        ORDER BY activity_count DESC, a.type_id
+    </select>
+
+    <select id="selectSkillTagDistribution"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
+        SELECT t.tag_name AS name, COUNT(DISTINCT a.id) AS value
+        FROM activity_skill_condition sc
+        INNER JOIN tag t ON t.id = sc.tag_id AND t.tag_type = 2
+        INNER JOIN activity a ON a.id = sc.activity_id
+        <include refid="creatorScope"/>
+        GROUP BY t.id, t.tag_name
+        ORDER BY value DESC, t.id
+    </select>
+
+    <!-- 学生主动兴趣标签 × 当前有效报名；一个学生多兴趣会重复计数 -->
+    <select id="selectInterestRegistration"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
+        SELECT t.tag_name AS name, COUNT(*) AS value
+        FROM student_tag st
+        INNER JOIN tag t ON t.id = st.tag_id AND t.tag_type = 1
+        INNER JOIN registration r ON r.student_id = st.student_id AND r.status = 1
+        INNER JOIN activity a ON a.id = r.activity_id AND a.status &lt;&gt; 5
+        <include refid="creatorScope"/>
+        GROUP BY t.id, t.tag_name
+        ORDER BY value DESC, t.id
+        LIMIT 15
+    </select>
+
+    <select id="selectMajorParticipation"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
+        SELECT m.major_name AS name, COUNT(DISTINCT r.student_id) AS value
+        FROM registration r
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        INNER JOIN activity a ON a.id = r.activity_id
+        <where>
+                AND <include refid="owned"><property name="alias" value="a"/></include>
+            AND r.status = 1
+            AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+        </where>
+        GROUP BY m.id, m.major_name
+        ORDER BY value DESC, m.id
+    </select>
+
+    <select id="selectGradeParticipation"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
+        SELECT g.grade_name AS name, COUNT(DISTINCT r.student_id) AS value
+        FROM registration r
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN activity a ON a.id = r.activity_id
+        <where>
+                AND <include refid="owned"><property name="alias" value="a"/></include>
+            AND r.status = 1
+            AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+        </where>
+        GROUP BY g.id, g.grade_name
+        ORDER BY value DESC, g.id
+    </select>
+
+    <select id="selectClassParticipation"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
+        SELECT c.class_name AS name, COUNT(DISTINCT r.student_id) AS value
+        FROM registration r
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN activity a ON a.id = r.activity_id
+        <where>
+                AND <include refid="owned"><property name="alias" value="a"/></include>
+            AND r.status = 1
+            AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+        </where>
+        GROUP BY c.id, c.class_name
+        ORDER BY value DESC, c.id
+        LIMIT 10
+    </select>
+
+    <select id="selectStudentRanking"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.StudentRankVO">
+        SELECT u.real_name AS name, s.student_no AS student_no,
+               m.major_name AS major_name, COUNT(*) AS value
+        FROM registration r
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        INNER JOIN activity a ON a.id = r.activity_id
+        <where>
+                AND <include refid="owned"><property name="alias" value="a"/></include>
+            AND r.status = 1
+            AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+        </where>
+        GROUP BY s.id, u.real_name, s.student_no, m.major_name
+        ORDER BY value DESC, s.id
+        LIMIT 10
+    </select>
+
+    <select id="selectPublishedTypeDistribution"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
+        SELECT COALESCE(t.type_name, '未分类') AS name, COUNT(*) AS value
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        WHERE a.status IN (2, 3, 4, 6)
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+        GROUP BY a.type_id, t.type_name
+        ORDER BY value DESC, a.type_id
+    </select>
+
+    <!--
+      兴趣标签参与分析（按标签统计，不是活动标签关联）：
+      student_count 持有该兴趣标签的学生人数；
+      participating_student_count 其中至少有一条当前有效报名的学生人数；
+      registration_count 这些学生的当前有效报名人次（可重复计入）。
+      当前有效报名 = registration.status = 1 且所属活动未被取消（activity.status != 5）。
+      ACTIVITY_OWNER 范围下，持有人与报名都只取其本人创建活动产生的数据。
+    -->
+    <select id="selectInterestTagAnalysis"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.InterestTagVO">
+        SELECT t.tag_name AS name,
+               COUNT(DISTINCT st.student_id) AS student_count,
+               COUNT(DISTINCT CASE WHEN r.valid=1 THEN st.student_id END) AS participating_student_count,
+               COUNT(r.id) AS registration_count
+        FROM tag t
+        INNER JOIN student_tag st ON st.tag_id = t.id
+        LEFT JOIN (
+            SELECT vr.student_id, vr.id, (<include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.finishedParticipation">
+              <property name="activity" value="va"/><property name="attendance" value="valid_att"/>
+            </include>) valid
+            FROM registration vr
+            INNER JOIN activity va ON va.id = vr.activity_id
+            LEFT JOIN attendance valid_att ON valid_att.registration_id=vr.id
+            WHERE vr.status = 1
+              AND va.status &lt;&gt; 5
+                AND <include refid="owned"><property name="alias" value="va"/></include>
+        ) r ON r.student_id = st.student_id
+        <where>
+            t.tag_type = 1
+                AND EXISTS (
+                    SELECT 1 FROM registration orr
+                    INNER JOIN activity oa ON oa.id = orr.activity_id
+                    WHERE orr.student_id = st.student_id AND <include refid="owned"><property name="alias" value="oa"/></include>
+                )
+        </where>
+        GROUP BY t.id, t.tag_name
+        ORDER BY student_count DESC, t.id
+    </select>
+
+    <!-- 每个学生选择的兴趣标签个数 -> 学生人数；用于看标签覆盖密度 -->
+    <select id="selectInterestTagCountDistribution"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
+        SELECT CAST(x.tag_count AS CHAR) AS name, COUNT(*) AS value
+        FROM (
+            SELECT st.student_id, COUNT(*) AS tag_count
+            FROM student_tag st
+            INNER JOIN tag t ON t.id = st.tag_id AND t.tag_type = 1
+            <where>
+                    EXISTS (
+                        SELECT 1 FROM registration orr
+                        INNER JOIN activity oa ON oa.id = orr.activity_id
+                        WHERE orr.student_id = st.student_id AND <include refid="owned"><property name="alias" value="oa"/></include>
+                    )
+            </where>
+            GROUP BY st.student_id
+        ) x
+        GROUP BY x.tag_count
+        ORDER BY x.tag_count
+    </select>
+
+    <!--
+      热门活动上榜条件：已发布及之后（2/3/4/6）且指标 > 0。
+      registration_count 只算报名状态=1；checked_in_count 只算有效报名对应的签到记录。
+      排序并列时按活动 id 升序，保证结果稳定。
+    -->
+    <select id="selectHotActivitiesByRegistration"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.HotActivityVO">
+        SELECT a.id AS activity_id,
+               a.activity_name AS activity_name,
+               COALESCE(t.type_name, '未分类') AS type_name,
+               a.status AS status,
+               COALESCE(SUM(CASE WHEN r.status = 1 THEN 1 ELSE 0 END), 0) AS registration_count,
+               COUNT(DISTINCT att.registration_id) AS checked_in_count
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        LEFT JOIN registration r ON r.activity_id = a.id
+        LEFT JOIN attendance att ON att.registration_id = r.id AND r.status = 1
+        WHERE a.status IN (2, 3, 4, 6)
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+        GROUP BY a.id, a.activity_name, t.type_name, a.status
+        HAVING SUM(CASE WHEN r.status = 1 THEN 1 ELSE 0 END) &gt; 0
+        ORDER BY registration_count DESC, a.id
+        LIMIT 10
+    </select>
+
+    <select id="selectHotActivitiesByCheckIn"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.HotActivityVO">
+        SELECT a.id AS activity_id,
+               a.activity_name AS activity_name,
+               COALESCE(t.type_name, '未分类') AS type_name,
+               a.status AS status,
+               COALESCE(SUM(CASE WHEN r.status = 1 THEN 1 ELSE 0 END), 0) AS registration_count,
+               COUNT(DISTINCT att.registration_id) AS checked_in_count
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        LEFT JOIN registration r ON r.activity_id = a.id
+        LEFT JOIN attendance att ON att.registration_id = r.id AND r.status = 1
+        WHERE a.status IN (2, 3, 4, 6)
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+        GROUP BY a.id, a.activity_name, t.type_name, a.status
+        HAVING COUNT(DISTINCT att.registration_id) &gt; 0
+        ORDER BY checked_in_count DESC, registration_count DESC, a.id
+        LIMIT 10
+    </select>
+
+    <!-- 月度趋势按年查询：since=当年 1 月 1 日，until=次年 1 月 1 日 -->
+    <select id="selectActivityTrend"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.TrendItemVO">
+        SELECT DATE_FORMAT(a.create_time, '%Y-%m') AS month,
+               COUNT(*) AS activity_count,
+               0 AS registration_count,
+               0 AS checked_in_count
+        FROM activity a
+        WHERE a.create_time &gt;= #{since}
+          AND a.create_time &lt; #{until}
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+        GROUP BY DATE_FORMAT(a.create_time, '%Y-%m')
+        ORDER BY month
+    </select>
+
+    <select id="selectRegistrationTrend"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.TrendItemVO">
+        SELECT DATE_FORMAT(r.create_time, '%Y-%m') AS month,
+               0 AS activity_count,
+               COUNT(*) AS registration_count,
+               0 AS checked_in_count
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        WHERE r.create_time &gt;= #{since}
+          AND r.create_time &lt; #{until}
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+        GROUP BY DATE_FORMAT(r.create_time, '%Y-%m')
+        ORDER BY month
+    </select>
+
+    <!-- 实际签到按 attendance.check_time，不混用报名或活动时间 -->
+    <select id="selectCheckInTrend"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.TrendItemVO">
+        SELECT DATE_FORMAT(att.check_time, '%Y-%m') AS month,
+               0 AS activity_count,
+               0 AS registration_count,
+               COUNT(*) AS checked_in_count
+        FROM attendance att
+        INNER JOIN registration r ON r.id = att.registration_id
+        INNER JOIN activity a ON a.id = r.activity_id
+        WHERE att.check_time &gt;= #{since}
+          AND att.check_time &lt; #{until}
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+        GROUP BY DATE_FORMAT(att.check_time, '%Y-%m')
+        ORDER BY month
+    </select>
+
+    <!-- 最近 30 天新增报名记录的「星期 × 时段」分布；时段 0=上午,1=下午,2=晚上 -->
+    <select id="selectRegistrationHeatmap"
+            resultType="com.xingong.activitymanage.activity.vo.dashboard.HeatmapItemVO">
+        SELECT WEEKDAY(r.create_time) + 1 AS weekday,
+               CASE WHEN HOUR(r.create_time) &lt; 12 THEN 0
+                    WHEN HOUR(r.create_time) &lt; 18 THEN 1
+                    ELSE 2 END AS slot,
+               COUNT(*) AS value
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        WHERE r.create_time &gt;= #{since}
+            AND <include refid="owned"><property name="alias" value="a"/></include>
+        <!-- 按 SELECT 别名分组：MySQL 的 only_full_group_by 不会把 WEEKDAY(x)+1 视为
+             函数依赖于 WEEKDAY(x)，直接按表达式分组会被判定为非聚合列 -->
+        GROUP BY weekday, slot
+        ORDER BY weekday, slot
+    </select>
+
+</mapper>

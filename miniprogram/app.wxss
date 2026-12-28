@@ -9,12 +9,31 @@
  * 变量定义在 page 上，WXSS 自定义属性会沿节点树继承，
  * 因此自定义组件内部（styleIsolation: isolated）同样可以使用 var()。
  * ============================================================ */
+.scan-shortcut,.scan-link{display:inline-flex;align-items:center;justify-content:center;gap:10rpx;color:#fff;background:#1663bf;border-radius:18rpx;font-size:26rpx;padding:18rpx 22rpx;flex-shrink:0}
+.scan-link{margin:12rpx 0}
+.scan-frame{width:30rpx;height:30rpx;border:3rpx solid white;border-radius:6rpx;display:flex;align-items:center}
+.scan-frame::after{content:"";height:3rpx;background:white;width:100%}
+.scan-info{background:#f1f7ff;padding:20rpx;color:#214f82;border-radius:16rpx;font-size:26rpx;line-height:1.8;margin:12rpx 0}
 page {
   /* ---------- 主色：校园科技蓝，只用于重点内容 ---------- */
   --color-primary: #2563eb;
   --color-primary-deep: #1d4ed8;
   --color-primary-light: #eef3fe;
   --color-primary-border: #c9dbfb;
+
+  /* ---------- 活动浏览视觉（简约功能型 + 治愈系插画） ---------- */
+  --color-brand: #69a9e8;
+  --color-brand-deep: #4d92d6;
+  --color-brand-light: #eef6ff;
+  --color-ink: #252a34;
+  --color-ink-sub: #8a929e;
+  --color-line: #f0f2f5;
+
+  /* ---------- 学生成长画像：深绿主色 + 浅绿辅助色 ---------- */
+  --color-growth: #1f7a5a;
+  --color-growth-deep: #176246;
+  --color-growth-light: #e8f5ef;
+  --color-growth-border: #cfe8dd;
 
   /* ---------- 中性色：普通内容一律用中性色 ---------- */
   --color-bg: #f4f6fa;
@@ -75,9 +94,9 @@ page {
   padding-bottom: var(--space-2xl);
 }
 
-/* 底部有固定操作条时，内容区留出安全距离 */
+/* 底部有固定操作条时，内容区留出安全距离（含 iPhone 底部安全区） */
 .page-with-footer {
-  padding-bottom: 176rpx;
+  padding-bottom: calc(176rpx + env(safe-area-inset-bottom));
 }
 
 .card {
@@ -192,9 +211,10 @@ page {
   color: #ffffff;
 }
 
+/* 禁用态仍然承载状态文案（如「活动已结束」），必须保持可读 */
 .btn-primary[disabled] {
-  background-color: var(--color-primary-border);
-  color: #ffffff;
+  background-color: var(--color-neutral-light);
+  color: var(--color-text-sub);
 }
 
 .btn-ghost {

@@ -1,9 +1,9 @@
 {
-  "description": "信工学院活动综合管理系统 —— 微信小程序端（学生 + 活动负责人）",
+  "description": "高校学生活动管理系统微信小程序端（学生与活动负责人）",
   "projectname": "activity-manage-miniprogram",
   "appid": "wx4d00da6e611ec7d0",
   "compileType": "miniprogram",
-  "libVersion": "3.5.5",
+  "libVersion": "3.15.2",
   "setting": {
     "urlCheck": false,
     "es6": true,
@@ -34,7 +34,12 @@
   "condition": {},
   "simulatorPluginLibVersion": {},
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "tests"
+      }
+    ],
     "include": []
   },
   "editorSetting": {}

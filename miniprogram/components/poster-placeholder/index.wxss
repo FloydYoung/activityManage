@@ -1,0 +1,127 @@
+.poster-ph {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #eef6ff;
+}
+
+/* 太阳 */
+.ph-sun {
+  position: absolute;
+  top: 14%;
+  right: 12%;
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 50%;
+  background-color: #ffd98a;
+  border: 4rpx solid #252a34;
+}
+
+/* 云朵：两个圆 + 一条底边，保持手绘轮廓 */
+.ph-cloud {
+  position: absolute;
+  height: 30rpx;
+  width: 96rpx;
+  border: 4rpx solid #252a34;
+  border-radius: 999rpx;
+  background-color: #ffffff;
+}
+.ph-cloud-a {
+  top: 20%;
+  left: 10%;
+}
+.ph-cloud-b {
+  top: 34%;
+  left: 26%;
+  width: 64rpx;
+  height: 24rpx;
+}
+
+/* 孟菲斯线条与圆点 */
+.ph-line {
+  position: absolute;
+  width: 40rpx;
+  height: 4rpx;
+  background-color: #252a34;
+  border-radius: 999rpx;
+}
+.ph-line-a {
+  top: 50%;
+  right: 18%;
+  transform: rotate(-24deg);
+}
+.ph-line-b {
+  top: 58%;
+  right: 10%;
+  width: 24rpx;
+  transform: rotate(18deg);
+}
+.ph-dot {
+  position: absolute;
+  border-radius: 50%;
+  background-color: #69a9e8;
+}
+.ph-dot-a {
+  top: 42%;
+  left: 12%;
+  width: 16rpx;
+  height: 16rpx;
+}
+.ph-dot-b {
+  top: 56%;
+  left: 24%;
+  width: 10rpx;
+  height: 10rpx;
+  background-color: #252a34;
+}
+.ph-dot-c {
+  top: 12%;
+  left: 46%;
+  width: 12rpx;
+  height: 12rpx;
+  background-color: #ffd98a;
+}
+
+/* 山丘 */
+.ph-hill {
+  position: absolute;
+  bottom: -46%;
+  border-radius: 50%;
+  border: 4rpx solid #252a34;
+}
+.ph-hill-back {
+  left: -8%;
+  width: 72%;
+  height: 86%;
+  background-color: #d3e7fb;
+}
+.ph-hill-front {
+  right: -14%;
+  width: 78%;
+  height: 76%;
+  background-color: #a9d0f2;
+}
+
+.ph-label {
+  position: absolute;
+  left: 24rpx;
+  bottom: 20rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background-color: rgba(255, 255, 255, 0.88);
+  color: #252a34;
+  font-size: 20rpx;
+}
+
+.poster-ph-compact .ph-sun {
+  width: 52rpx;
+  height: 52rpx;
+  border-width: 3rpx;
+}
+.poster-ph-compact .ph-cloud {
+  border-width: 3rpx;
+}
+.poster-ph-compact .ph-label {
+  display: none;
+}

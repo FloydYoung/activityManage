@@ -12,7 +12,8 @@ import java.time.temporal.TemporalAdjusters;
  * 慈溪校区作息时间 + 学期周次计算工具。
  *
  * <p>节次作息表（第 1 节起 08:40，共 12 节）。</p>
- * <p>学期基准：第 1 周星期一 = 2026-03-02。</p>
+ * <p>学期基准（第 1 周星期一）由 {@code schedule.semester-start} 配置提供，
+ * 本类只做纯计算，不持有任何固定的学期日期。</p>
  */
 public final class SemesterCalendar {
 
@@ -45,10 +46,15 @@ public final class SemesterCalendar {
         return SECTION_END[section];
     }
 
-    /** 计算日期所在的教学周（第 1 周星期一为 2026-03-02；早于学期则可能 <= 0） */
-    public static int weekOf(LocalDate date) {
+    /**
+     * 计算日期所在的教学周（第 1 周星期一为 semesterStart；早于学期则可能 <= 0）。
+     *
+     * @param date         待计算日期
+     * @param semesterStart 第 1 周星期一（由配置提供）
+     */
+    public static int weekOf(LocalDate date, LocalDate semesterStart) {
         LocalDate monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        long days = ChronoUnit.DAYS.between(ScheduleConstants.SEMESTER_START, monday);
+        long days = ChronoUnit.DAYS.between(semesterStart, monday);
         return (int) (days / 7) + 1;
     }
 

@@ -3,26 +3,63 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.xingong.activitymanage.system.mapper.MajorMapper">
 
+    <sql id="orgColumns">
+        m.organization_id, org.org_name AS organization_name, org.org_code AS organization_code,
+        org.org_type AS organization_type,
+        college.id AS college_id, college.org_name AS college_name,
+        CASE WHEN org.org_type = 'DEPARTMENT' THEN org.id END AS department_id,
+        CASE WHEN org.org_type = 'DEPARTMENT' THEN org.org_name END AS department_name
+    </sql>
+
+    <sql id="orgJoins">
+        LEFT JOIN organization org ON org.id = m.organization_id
+        LEFT JOIN organization college ON college.org_type = 'COLLEGE'
+            AND college.id = CASE WHEN org.org_type = 'DEPARTMENT' THEN org.parent_id ELSE org.id END
+    </sql>
+
+    <sql id="majorView">
+        SELECT m.id, m.major_code, m.major_name, <include refid="orgColumns"/>
+        FROM major m <include refid="orgJoins"/>
+    </sql>
+
     <select id="selectMajorList" resultType="com.xingong.activitymanage.system.vo.MajorVO">
-        SELECT id, major_code, major_name
-        FROM major
-        ORDER BY id
+        <include refid="majorView"/> ORDER BY m.id
+    </select>
+
+    <select id="search" resultType="com.xingong.activitymanage.system.vo.MajorVO">
+        <include refid="majorView"/>
+        <where>
+            <if test="collegeId != null">AND college.id = #{collegeId}</if>
+            <if test="departmentId != null">AND org.org_type = 'DEPARTMENT' AND org.id = #{departmentId}</if>
+            <if test="unassigned == true">AND m.organization_id IS NULL</if>
+            <if test="majorName != null and majorName != ''">AND INSTR(m.major_name, #{majorName}) > 0</if>
+            <if test="majorCode != null and majorCode != ''">AND INSTR(m.major_code, #{majorCode}) > 0</if>
+        </where>
+        ORDER BY m.id
+    </select>
+
+    <select id="detail" resultType="com.xingong.activitymanage.system.vo.MajorVO">
+        <include refid="majorView"/> WHERE m.id = #{id}
+    </select>
+
+    <select id="lockById" resultType="com.xingong.activitymanage.system.entity.Major">
+        SELECT id, organization_id, major_code, major_name FROM major WHERE id = #{id} FOR UPDATE
     </select>
 
     <select id="selectById" resultType="com.xingong.activitymanage.system.entity.Major">
-        SELECT id, major_code, major_name
+        SELECT id, organization_id, major_code, major_name
         FROM major
         WHERE id = #{id}
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO major (major_code, major_name)
-        VALUES (#{majorCode}, #{majorName})
+        INSERT INTO major (organization_id, major_code, major_name)
+        VALUES (#{organizationId}, #{majorCode}, #{majorName})
     </insert>
 
     <update id="update">
         UPDATE major
-        SET major_code = #{majorCode}, major_name = #{majorName}
+        SET organization_id = #{organizationId}, major_code = #{majorCode}, major_name = #{majorName}
         WHERE id = #{id}
     </update>
 

@@ -1,30 +1,61 @@
 <view class="page page-with-footer">
 
-  <view class="state-text" wx:if="{{loading}}">正在加载…</view>
+  <view class="state-text" wx:if="{{loading && !hasData}}">正在加载…</view>
 
-  <block wx:elif="{{errorMessage}}">
+  <block wx:elif="{{errorMessage && !hasData}}">
     <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
     <view class="retry-btn" bindtap="onRetry">重新加载</view>
   </block>
 
   <block wx:else>
+    <!-- 已有数据时刷新失败：保留已选标签，提供重试 -->
+    <view class="refresh-warn" wx:if="{{errorMessage && hasData}}">
+      <text class="refresh-warn-text">标签刷新失败，当前展示的是上次加载的数据</text>
+      <text class="refresh-warn-action" bindtap="onRetry">重试</text>
+    </view>
+    <view class="tag-refreshing" wx:if="{{loading && hasData}}">正在刷新标签…</view>
+
+    <!-- 标签搜索：只筛选展示，不影响已选 -->
+    <view class="card search-card">
+      <input
+        class="search-input"
+        type="text"
+        value="{{keyword}}"
+        placeholder="搜索兴趣或技能标签"
+        confirm-type="search"
+        bindinput="onSearch"
+      />
+      <view class="search-hint" wx:if="{{keyword}}">当前仅显示名称包含「{{keyword}}」的标签</view>
+    </view>
+
     <!-- 兴趣标签 -->
     <view class="card">
       <view class="tag-head">
         <text class="card-heading">兴趣标签</text>
-        <text class="tag-count">已选 {{interestCount}} 个</text>
+        <view class="tag-head-right">
+          <text class="tag-count">已选 {{interestCount}} 个</text>
+          <text class="tag-add-link" data-type="interest" bindtap="onOpenCustom">+ 自定义</text>
+        </view>
       </view>
-      <view class="tag-list" wx:if="{{interestOptions.length}}">
-        <view
-          class="chip {{item.selected ? 'chip-on' : ''}}"
-          wx:for="{{interestOptions}}"
-          wx:key="id"
-          data-type="interest"
-          data-index="{{index}}"
-          bindtap="onToggle"
-        >{{item.tagName}}</view>
-      </view>
-      <view class="tag-empty" wx:else>暂无兴趣标签可选</view>
+      <block wx:if="{{interestGroups.length}}">
+        <view class="tag-group" wx:for="{{interestGroups}}" wx:key="key" wx:for-item="group">
+          <view class="group-title">{{group.label}}</view>
+          <view class="tag-list">
+            <view
+              class="chip {{item.selected ? 'chip-on' : ''}}"
+              wx:for="{{group.options}}"
+              wx:key="id"
+              wx:for-item="item"
+              data-type="interest"
+              data-id="{{item.id}}"
+              bindtap="onToggle"
+              hover-class="chip-hover"
+              hover-stay-time="60"
+            >{{item.selected ? '✓ ' : ''}}{{item.displayName}}</view>
+          </view>
+        </view>
+      </block>
+      <view class="tag-empty" wx:else>{{keyword ? '没有匹配的兴趣标签' : '暂无兴趣标签可选'}}</view>
       <view class="tag-note">兴趣标签用于为你推荐更贴合的活动</view>
     </view>
 
@@ -32,19 +63,30 @@
     <view class="card">
       <view class="tag-head">
         <text class="card-heading">技能标签</text>
-        <text class="tag-count">已选 {{skillCount}} 个</text>
+        <view class="tag-head-right">
+          <text class="tag-count">已选 {{skillCount}} 个</text>
+          <text class="tag-add-link" data-type="skill" bindtap="onOpenCustom">+ 自定义</text>
+        </view>
       </view>
-      <view class="tag-list" wx:if="{{skillOptions.length}}">
-        <view
-          class="chip {{item.selected ? 'chip-on' : ''}}"
-          wx:for="{{skillOptions}}"
-          wx:key="id"
-          data-type="skill"
-          data-index="{{index}}"
-          bindtap="onToggle"
-        >{{item.tagName}}</view>
-      </view>
-      <view class="tag-empty" wx:else>暂无技能标签可选</view>
+      <block wx:if="{{skillGroups.length}}">
+        <view class="tag-group" wx:for="{{skillGroups}}" wx:key="key" wx:for-item="group">
+          <view class="group-title">{{group.label}}</view>
+          <view class="tag-list">
+            <view
+              class="chip {{item.selected ? 'chip-on' : ''}}"
+              wx:for="{{group.options}}"
+              wx:key="id"
+              wx:for-item="item"
+              data-type="skill"
+              data-id="{{item.id}}"
+              bindtap="onToggle"
+              hover-class="chip-hover"
+              hover-stay-time="60"
+            >{{item.selected ? '✓ ' : ''}}{{item.displayName}}</view>
+          </view>
+        </view>
+      </block>
+      <view class="tag-empty" wx:else>{{keyword ? '没有匹配的技能标签' : '暂无技能标签可选'}}</view>
       <view class="tag-note">带有你技能标签的活动会在推荐中获得更高匹配度</view>
     </view>
 
@@ -53,11 +95,106 @@
 
 </view>
 
-<!-- 底部固定保存条 -->
-<view class="footer" wx:if="{{!loading && !errorMessage}}">
+<!-- 自定义标签弹层：AI 推荐 + 手动分类 + 查重确认 -->
+<view class="modal-mask" wx:if="{{customVisible}}" catchtouchmove="noop">
+  <view class="modal-panel">
+    <view class="modal-head">
+      <text class="modal-title">自定义{{customType === 1 ? '兴趣' : '技能'}}标签</text>
+      <text class="modal-close" bindtap="onCustomClose">×</text>
+    </view>
+
+    <scroll-view scroll-y class="modal-body">
+      <view class="form-label">标签类型</view>
+      <view class="type-tabs">
+        <view
+          class="type-tab {{customType === 1 ? 'type-tab-on' : ''}}"
+          data-type="1"
+          bindtap="onCustomTypeChange"
+        >兴趣</view>
+        <view
+          class="type-tab {{customType === 2 ? 'type-tab-on' : ''}}"
+          data-type="2"
+          bindtap="onCustomTypeChange"
+        >技能</view>
+      </view>
+
+      <view class="form-label">标签名称</view>
+      <input
+        class="form-input"
+        type="text"
+        value="{{customName}}"
+        maxlength="50"
+        placeholder="如 飞盘、视频剪辑"
+        bindinput="onCustomNameInput"
+      />
+
+      <view class="form-label">标签说明（选填）</view>
+      <textarea
+        class="form-textarea"
+        value="{{customDescription}}"
+        maxlength="255"
+        auto-height
+        placeholder="简单说明你对该兴趣/技能的理解"
+        bindinput="onCustomDescInput"
+      />
+
+      <button
+        class="btn-secondary ai-btn"
+        loading="{{customClassifying}}"
+        disabled="{{customClassifying || customSaving}}"
+        bindtap="onClassify"
+      >{{customClassifying ? 'AI 正在识别…' : 'AI 智能分类'}}</button>
+
+      <view class="ai-result" wx:if="{{customResult}}">
+        <view class="ai-result-head">
+          <text class="ai-badge {{customResult.aiAvailable ? '' : 'ai-badge-off'}}">
+            {{customResult.aiAvailable ? 'AI 建议' : 'AI 暂不可用'}}
+          </text>
+          <text class="ai-type">已识别为{{customType === 1 ? '兴趣' : '技能'}}标签</text>
+        </view>
+        <view class="ai-line">推荐分类：{{customCategoryName || '请手动选择'}}</view>
+        <view class="ai-line" wx:if="{{customConfidenceText}}">识别把握：{{customConfidenceText}}</view>
+        <view class="ai-warn" wx:if="{{customTypeMismatchText}}">{{customTypeMismatchText}}，已自动切换</view>
+        <view class="ai-reason">{{customResult.reason}}</view>
+        <view
+          class="ai-existing"
+          wx:if="{{customResult.suggestedExistingTagId}}"
+          bindtap="onUseSuggested"
+        >已有标签「{{customResult.suggestedExistingTagName}}」，直接使用</view>
+      </view>
+
+      <view class="form-label">一级分类</view>
+      <picker
+        mode="selector"
+        range="{{customCategoryNames}}"
+        value="{{customCategoryIndex}}"
+        bindchange="onCategoryChange"
+      >
+        <view class="picker-value {{customCategoryName ? '' : 'picker-empty'}}">
+          {{customCategoryName || '请选择一级分类'}}
+        </view>
+      </picker>
+
+      <view class="form-hint">AI 推荐可以手动修改。提交后标签进入审核，审核通过前仅自己可见，不会被其他同学选择。</view>
+    </scroll-view>
+
+    <view class="modal-footer">
+      <button class="btn-secondary modal-btn" bindtap="onCustomClose">取消</button>
+      <button
+        class="btn-primary modal-btn"
+        loading="{{customSaving}}"
+        disabled="{{customSaving || customClassifying}}"
+        bindtap="onCustomSave"
+      >确认添加</button>
+    </view>
+  </view>
+</view>
+
+<!-- 底部固定保存条：只要成功加载过就保留保存入口；刷新失败不清空数据 -->
+<view class="footer" wx:if="{{hasData}}">
   <button
     class="btn-primary footer-btn"
-    disabled="{{saving}}"
+    disabled="{{saving || !dirty}}"
     bindtap="onSave"
-  >{{saving ? '保存中…' : '保存标签'}}</button>
+  >{{saving ? '保存中…' : (dirty ? '保存标签' : '暂无修改')}}</button>
 </view>

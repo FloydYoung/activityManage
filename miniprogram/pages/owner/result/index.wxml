@@ -1,0 +1,111 @@
+<view class="page owner-result-page">
+
+  <block wx:if="{{forbidden}}">
+    <empty-state text="无权访问成果管理" hint="该功能仅对活动负责人开放" />
+  </block>
+
+  <block wx:else>
+    <view class="state-text" wx:if="{{loading && !activities.length}}">正在加载…</view>
+
+    <block wx:elif="{{activityError}}">
+      <empty-state text="{{activityError}}" hint="点击下方按钮重新加载" />
+      <view class="retry-btn" bindtap="onRetryAll">重新加载</view>
+    </block>
+
+    <block wx:elif="{{!activities.length}}">
+      <empty-state text="暂无可管理的活动" hint="你成为活动负责人后，活动会出现在这里" />
+    </block>
+
+    <block wx:else>
+      <view class="filter-card">
+        <view class="activity-row">
+          <view class="activity-label">当前活动</view>
+          <picker
+            class="activity-picker"
+            mode="selector"
+            range="{{activities}}"
+            range-key="label"
+            value="{{activityIndex}}"
+            bindchange="onActivityChange"
+          >
+            <view class="activity-value">
+              <text class="activity-name ellipsis">{{activityName || '请选择活动'}}</text>
+              <text class="activity-arrow">›</text>
+            </view>
+          </picker>
+        </view>
+        <view class="activity-meta" wx:if="{{activityMeta}}">{{activityMeta}}</view>
+      </view>
+
+      <view class="result-card">
+        <view class="result-head">
+          <view class="result-title">
+            成果照片
+            <text class="result-count" wx:if="{{results.length}}">共 {{results.length}} 张</text>
+          </view>
+          <button
+            class="btn-primary upload-btn"
+            wx:if="{{canUpload}}"
+            disabled="{{uploading || choosing || deletingId !== null}}"
+            loading="{{uploading || choosing}}"
+            bindtap="onUpload"
+          >上传照片</button>
+        </view>
+
+        <view class="upload-hint" wx:if="{{uploadHint}}">{{uploadHint}}</view>
+        <view class="upload-hint" wx:elif="{{canUpload}}">
+          支持 jpg/png/webp，单张不超过 10MB；上传成功后即时保存。
+        </view>
+        <view class="uploading-tip" wx:if="{{uploading}}">正在上传成果照片…</view>
+
+        <view class="state-text" wx:if="{{resultsLoading && !results.length}}">正在加载成果照片…</view>
+
+        <block wx:elif="{{resultsError && !results.length}}">
+          <empty-state text="{{resultsError}}" hint="点击下方按钮重新加载" />
+          <view class="retry-btn" bindtap="onRetryResults">重新加载</view>
+        </block>
+
+        <empty-state
+          wx:elif="{{!results.length}}"
+          text="暂无成果照片"
+          hint="{{canUpload ? '点击右上角按钮上传活动结束后拍摄的照片' : (uploadHint || '当前活动暂无成果照片')}}"
+        />
+
+        <block wx:else>
+          <view class="results-error" wx:if="{{resultsError}}" bindtap="onRetryResults">
+            {{resultsError}}，点击重试
+          </view>
+
+          <view class="result-grid">
+            <view class="result-item" wx:for="{{results}}" wx:key="id">
+              <image
+                wx:if="{{!item.failed}}"
+                class="result-img"
+                src="{{item.url}}"
+                mode="aspectFill"
+                data-index="{{index}}"
+                bindtap="onPreviewImage"
+                data-id="{{item.id}}"
+                binderror="onImageError"
+                lazy-load
+              />
+              <view wx:else class="result-img result-img-failed">
+                <text>图片加载失败</text>
+                <text class="result-retry" bindtap="onRetryResults">重新加载</text>
+              </view>
+
+              <view class="result-time" wx:if="{{item.createTimeText}}">{{item.createTimeText}}</view>
+              <view
+                wx:if="{{canManage}}"
+                class="result-del {{deletingId === item.id ? 'result-del-loading' : ''}}"
+                data-id="{{item.id}}"
+                catchtap="onDeleteTap"
+              >{{deletingId === item.id ? '删除中' : '删除'}}</view>
+            </view>
+          </view>
+        </block>
+      </view>
+    </block>
+  </block>
+
+</view>

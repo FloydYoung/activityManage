@@ -9,9 +9,10 @@
  * 展示规则与 Web 端课表保持一致（12 节次 × 周一至周日；同一格内的多条课程
  * 由单双周拆分产生），不新增也没有修改任何课表数据。
  *
- * 移动端适配：桌面端用宽表格并排展示一个格内的多条课程，手机宽度放不下，
- * 因此格内只显示课程名与「+N」角标，点击后用弹窗列出该时间段的全部课程
- * （教师 / 教室 / 周次 / 单双周），信息不丢失。
+ * 移动端适配：课程块加宽加高，块内直接展示课程名、教室、教师、周次（含单双周）
+ * 与「+N」角标；节次区间重叠的课程合并为一个块，避免相互覆盖。点击课程块后用
+ * 弹窗列出该时间段的全部课程（星期 / 节次 / 教师 / 教室 / 周次 / 校区 / 课程代码），
+ * 长课程名在块内最多两行，完整名称在弹窗中可读。
  */
 
 const auth = require('../../../utils/auth')
@@ -29,12 +30,22 @@ const WEEKDAYS = [
   { value: 7, label: '周日' }
 ]
 
-/** 与 admin 端课表一致的栅格尺寸（rpx） */
-const CELL_W = 170
-const CELL_H = 112
+/**
+ * 手机端栅格尺寸（rpx）。
+ * 比 Web 端更宽更高：优先保证课程名、教室、教师可读，宁可横向滚动，
+ * 也不把 7 天压缩到一屏导致文字不可辨认。
+ */
+const CELL_W = 200
+const CELL_H = 200
 const HEAD_H = 64
 /** 课程块与网格线之间留出的缝隙 */
-const BLOCK_GAP = 6
+const BLOCK_GAP = 8
+
+/** 星期中文名（课程详情弹窗使用） */
+const WEEKDAY_LABEL = {}
+WEEKDAYS.forEach(function (day) {
+  WEEKDAY_LABEL[day.value] = day.label
+})
 
 /** 与 Web 端一致的导入限制 */
 const ALLOWED_EXT = ['xls', 'xlsx', 'html', 'htm']
@@ -45,10 +56,16 @@ for (let i = 1; i <= SECTION_COUNT; i++) {
   SECTIONS.push(i)
 }
 
-Page({
+const pageGuard = require('../../../utils/page-guard')
+
+Page(pageGuard({
   data: {
     sections: SECTIONS,
     weekdays: WEEKDAYS,
+    /** 网格尺寸统一由 JS 下发，标题、节次列与课程块共用同一组数值，保证对齐 */
+    cellWidth: CELL_W,
+    cellHeight: CELL_H,
+    headHeight: HEAD_H,
     canvasWidth: WEEKDAYS.length * CELL_W,
     canvasHeight: HEAD_H + SECTION_COUNT * CELL_H,
 
@@ -99,39 +116,95 @@ Page({
   },
 
   /**
-   * 按「星期-开始节-结束节」聚合为网格块。
-   * 同一个格子里的多条课程（教务系统按单双周拆分）合并在同一块内展示。
+   * 按星期聚合课程块。
+   *
+   * 1. 同一星期内按开始节次排序；
+   * 2. 节次区间重叠（或完全相同）的课程合并为一个块，块高覆盖并集区间，
+   *    避免两个绝对定位的课程块相互覆盖；
+   * 3. 同格多条课程（单双周拆分、同一时段不同课程）在块内用「+N」提示，
+   *    点击后弹窗逐条列出完整信息。
    */
   buildBlocks(courses) {
-    const map = {}
-    const order = []
-    for (let i = 0; i < courses.length; i++) {
-      const c = courses[i]
-      const key = c.weekday + '-' + c.startSection + '-' + c.endSection
-      if (!map[key]) {
-        map[key] = []
-        order.push(key)
+    const byDay = {}
+    const source = courses || []
+    for (let i = 0; i < source.length; i++) {
+      const c = source[i]
+      const day = Number(c.weekday)
+      if (!day || !Number(c.startSection)) {
+        continue
       }
-      map[key].push(c)
+      if (!byDay[day]) {
+        byDay[day] = []
+      }
+      byDay[day].push(c)
     }
-    return order.map(function (key) {
-      const parts = key.split('-')
-      const weekday = Number(parts[0])
-      const startSection = Number(parts[1])
-      const endSection = Number(parts[2])
-      const list = map[key]
-      const span = endSection - startSection + 1
-      return {
-        key: key,
-        list: list,
-        title: list[0].courseName || '未命名课程',
-        extra: list.length > 1 ? '+' + (list.length - 1) : '',
-        style: 'left:' + ((weekday - 1) * CELL_W) + 'rpx;' +
-          'top:' + (HEAD_H + (startSection - 1) * CELL_H) + 'rpx;' +
-          'width:' + (CELL_W - BLOCK_GAP) + 'rpx;' +
-          'height:' + (span * CELL_H - BLOCK_GAP) + 'rpx;'
+
+    const that = this
+    const blocks = []
+    Object.keys(byDay).map(Number).sort(function (a, b) {
+      return a - b
+    }).forEach(function (day) {
+      const list = byDay[day].slice().sort(function (a, b) {
+        const startDiff = Number(a.startSection) - Number(b.startSection)
+        return startDiff !== 0 ? startDiff : Number(a.endSection) - Number(b.endSection)
+      })
+
+      let cluster = []
+      let clusterEnd = 0
+      const flush = function () {
+        if (cluster.length) {
+          blocks.push(that.toBlock(day, cluster))
+        }
+        cluster = []
       }
+
+      list.forEach(function (c) {
+        const start = Number(c.startSection)
+        const end = Number(c.endSection) || start
+        if (!cluster.length || start > clusterEnd) {
+          flush()
+          cluster = [c]
+          clusterEnd = end
+        } else {
+          cluster.push(c)
+          if (end > clusterEnd) {
+            clusterEnd = end
+          }
+        }
+      })
+      flush()
     })
+    return blocks
+  },
+
+  /** 单个课程块：几何信息 + 首选课程摘要（完整信息在弹窗中查看） */
+  toBlock(weekday, list) {
+    let startSection = Number(list[0].startSection)
+    let endSection = Number(list[0].endSection) || startSection
+    list.forEach(function (c) {
+      const start = Number(c.startSection)
+      const end = Number(c.endSection) || start
+      startSection = Math.min(startSection, start)
+      endSection = Math.max(endSection, end)
+    })
+    const span = endSection - startSection + 1
+    const first = list[0]
+    return {
+      key: weekday + '-' + startSection + '-' + endSection,
+      weekday: weekday,
+      startSection: startSection,
+      endSection: endSection,
+      list: list,
+      title: first.courseName || '未命名课程',
+      extra: list.length > 1 ? '+' + (list.length - 1) : '',
+      weeks: format.weekText(first),
+      placeText: first.classroom || '教室未填',
+      teacherText: first.teacherName || '教师未填',
+      style: 'left:' + ((weekday - 1) * CELL_W) + 'rpx;' +
+        'top:' + (HEAD_H + (startSection - 1) * CELL_H) + 'rpx;' +
+        'width:' + (CELL_W - BLOCK_GAP) + 'rpx;' +
+        'height:' + (span * CELL_H - BLOCK_GAP) + 'rpx;'
+    }
   },
 
   /** 点击课程块：列出该时间段的全部课程（多条时逐条列出） */
@@ -150,13 +223,19 @@ Page({
     }
     const lines = target.list.map(function (c) {
       const parts = [c.courseName || '未命名课程']
-      parts.push('教师：' + (c.teacherName || '—'))
-      parts.push('教室：' + (c.classroom || '—'))
+      parts.push('星期：' + (WEEKDAY_LABEL[c.weekday] || '—') +
+        ' · ' + (format.sectionText(c.startSection, c.endSection) || '节次未填'))
+      parts.push('教师：' + (c.teacherName || '—') + ' · 教室：' + (c.classroom || '—'))
       const week = format.weekText(c)
       if (week) {
         parts.push('周次：' + week)
       }
-      parts.push('节次：' + format.sectionText(c.startSection, c.endSection))
+      if (c.campus) {
+        parts.push('校区：' + c.campus)
+      }
+      if (c.courseCode) {
+        parts.push('课程代码：' + c.courseCode)
+      }
       return parts.join('\n')
     })
     wx.showModal({
@@ -182,12 +261,14 @@ Page({
         if (!file) {
           return
         }
-        const ext = (file.name.split('.').pop() || '').toLowerCase()
+        // 以文件名判断扩展名；极少数环境 name 缺失时回退到临时路径
+        const fileName = file.name || file.path || ''
+        const ext = (fileName.split('.').pop() || '').toLowerCase()
         if (ALLOWED_EXT.indexOf(ext) < 0) {
           wx.showToast({ title: '仅支持 .xls/.xlsx/.html/.htm 课表文件', icon: 'none' })
           return
         }
-        if (file.size > MAX_SIZE) {
+        if (file.size && file.size > MAX_SIZE) {
           wx.showToast({ title: '文件大小不能超过 10MB', icon: 'none' })
           return
         }
@@ -209,11 +290,22 @@ Page({
   },
 
   doImport(filePath) {
+    if (this.data.importing) {
+      return
+    }
     const that = this
     this.setData({ importing: true })
     wx.showLoading({ title: '正在导入…', mask: true })
 
+    const finish = function () {
+      // 结果弹窗出现前必须先收起 loading 遮罩，否则弹窗会被遮挡
+      wx.hideLoading()
+      that.setData({ importing: false })
+    }
+
     scheduleApi.importSchedule(filePath).then(function (res) {
+      wx.hideLoading()
+      // 导入成功后刷新网格；等待失败明细期间网格仍可展示旧数据
       that.loadSchedule()
       if (res && res.failCount > 0 && res.importId) {
         return scheduleApi.importErrors(res.importId).then(function (rows) {
@@ -225,10 +317,7 @@ Page({
       that.showImportResult(res, [])
     }).catch(function () {
       // 失败原因已由 request.js 原样展示
-    }).then(function () {
-      wx.hideLoading()
-      that.setData({ importing: false })
-    })
+    }).then(finish)
   },
 
   /** 导入结果：成功/部分成功/失败 + 失败单元格明细（最多展示 5 条） */
@@ -255,4 +344,4 @@ Page({
       confirmText: '知道了'
     })
   }
-})
+}))

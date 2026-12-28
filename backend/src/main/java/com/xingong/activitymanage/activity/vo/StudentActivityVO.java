@@ -1,6 +1,7 @@
 package com.xingong.activitymanage.activity.vo;
 
 import com.xingong.activitymanage.activity.constant.ActivityStatus;
+import com.xingong.activitymanage.activity.constant.RegistrationStatus;
 
 import java.time.LocalDateTime;
 
@@ -12,11 +13,13 @@ public class StudentActivityVO {
     private Long activityId;
     private String activityName;
     private String activityTypeName;
+    /** 活动地点（首页「即将开始」卡片展示用；空值由前端做占位） */
+    private String location;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Integer activityStatus;
     private LocalDateTime registrationTime;
-    /** 报名状态：1=已报名，0=已取消 */
+    /** 报名状态：1=已报名，0=已取消，2=待确认 */
     private Integer registrationStatus;
     /** 签到时间（null=未签到） */
     private LocalDateTime checkTime;
@@ -45,6 +48,14 @@ public class StudentActivityVO {
 
     public void setActivityTypeName(String activityTypeName) {
         this.activityTypeName = activityTypeName;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
     }
 
     public LocalDateTime getStartTime() {
@@ -110,7 +121,7 @@ public class StudentActivityVO {
 
     /** 报名状态中文名 */
     public String getRegistrationStatusName() {
-        return registrationStatus != null && registrationStatus == 1 ? "已报名" : "已取消";
+        return RegistrationStatus.statusName(registrationStatus);
     }
 
     /** 是否已签到（根据签到记录是否存在判断） */

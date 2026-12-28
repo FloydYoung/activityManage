@@ -11,6 +11,13 @@ public class AssignRoleDTO {
 
     @NotNull(message = "角色集合不能为空")
     private List<Long> roleIds;
+    private List<Long> previousRoleIds;
+    @jakarta.validation.constraints.Size(max=200)
+    private String remark;
+    public void setRemark(String remark) { this.remark = remark; }
+    public String getRemark() { return remark; }
+    public List<Long> getPreviousRoleIds() { return previousRoleIds; }
+    public void setPreviousRoleIds(List<Long> ids) { previousRoleIds=ids; }
 
     public List<Long> getRoleIds() {
         return roleIds;

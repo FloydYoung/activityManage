@@ -12,15 +12,34 @@
             <if test="activityTypeId != null">
                 AND a.type_id = #{activityTypeId}
             </if>
+            <if test="activityStatus != null">
+                AND a.status = #{activityStatus}
+            </if>
             <if test="status != null">
-                AND r.status = #{status}
+                <choose>
+                    <when test="status == 1 and includePending != null and includePending">
+                        AND r.status IN (1, 2)
+                    </when>
+                    <otherwise>
+                        AND r.status = #{status}
+                    </otherwise>
+                </choose>
+            </if>
+            <!-- 首页「我报名的即将开始的活动」：
+                 只认已成功报名（status=1，待确认不算成功报名）；
+                 活动须为已发布/进行中且开始时间晚于当前时间，
+                 已取消(5)/已结束(4)/已归档(6)天然被排除 -->
+            <if test="upcoming != null and upcoming">
+                AND r.status = 1
+                AND a.status IN (2, 3)
+                AND a.start_time &gt;= DATE_ADD(DATE_FORMAT(NOW(),'%Y-%m-%d %H:%i:00'), INTERVAL 1 MINUTE)
             </if>
         </where>
     </sql>
 
     <select id="selectStudentActivityList" resultType="com.xingong.activitymanage.activity.vo.StudentActivityVO">
         SELECT a.id AS activity_id, a.activity_name, t.type_name AS activity_type_name,
-               a.start_time, a.end_time, a.status AS activity_status,
+               a.location, a.start_time, a.end_time, a.status AS activity_status,
                r.create_time AS registration_time, r.status AS registration_status,
                att.check_time, ev.rating
         FROM registration r
@@ -29,7 +48,15 @@
         LEFT JOIN attendance att ON att.registration_id = r.id
         LEFT JOIN evaluation ev ON ev.registration_id = r.id
         <include refid="studentActivityWhere"/>
-        ORDER BY r.id DESC
+        <choose>
+            <!-- 即将开始：最近要参加的活动排在前面 -->
+            <when test="upcoming != null and upcoming">
+                ORDER BY a.start_time ASC, a.id ASC
+            </when>
+            <otherwise>
+                ORDER BY r.id DESC
+            </otherwise>
+        </choose>
         LIMIT #{offset}, #{pageSize}
     </select>
 

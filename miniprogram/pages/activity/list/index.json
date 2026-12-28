@@ -1,5 +1,6 @@
 {
-  "navigationBarTitleText": "活动",
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "发现活动",
   "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
   "usingComponents": {

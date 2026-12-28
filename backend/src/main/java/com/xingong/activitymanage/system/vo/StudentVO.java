@@ -1,9 +1,11 @@
 package com.xingong.activitymanage.system.vo;
 
+import java.time.LocalDateTime;
+
 /**
  * 学生响应对象（关联 sys_user 及班级/年级/专业信息）
  */
-public class StudentVO {
+public class StudentVO extends OrganizationPath {
 
     private Long id;
     private Long userId;
@@ -12,6 +14,12 @@ public class StudentVO {
     private String phone;
     private String email;
     private Integer userStatus;
+    /** 首次改密标记（1=需要） */
+    private Integer mustChangePassword;
+    /** 登录账号创建时间 */
+    private LocalDateTime userCreateTime;
+    /** 学生档案创建时间 */
+    private LocalDateTime studentCreateTime;
     private String studentNo;
     private Long classId;
     private String className;
@@ -74,6 +82,30 @@ public class StudentVO {
 
     public void setUserStatus(Integer userStatus) {
         this.userStatus = userStatus;
+    }
+
+    public Integer getMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(Integer mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
+    }
+
+    public LocalDateTime getUserCreateTime() {
+        return userCreateTime;
+    }
+
+    public void setUserCreateTime(LocalDateTime userCreateTime) {
+        this.userCreateTime = userCreateTime;
+    }
+
+    public LocalDateTime getStudentCreateTime() {
+        return studentCreateTime;
+    }
+
+    public void setStudentCreateTime(LocalDateTime studentCreateTime) {
+        this.studentCreateTime = studentCreateTime;
     }
 
     public String getStudentNo() {

@@ -16,3 +16,8 @@ export function getMyEvaluation(activityId) {
 export function pageEvaluations(activityId, params) {
   return request.get(`/activity/${activityId}/evaluation/page`, { params })
 }
+
+/** 评价统计：评价人数、综合平均分、1~5 分分布（管理员/活动负责人） */
+export function getEvaluationStats(activityId) {
+  return request.get(`/activity/${activityId}/evaluation/stats`)
+}

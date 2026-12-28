@@ -3,26 +3,75 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.xingong.activitymanage.activity.mapper.ActivityMapper">
 
+    <sql id="publicationCondition">(a.status=0 AND EXISTS(SELECT 1 FROM activity_application p JOIN activity_change_log l ON l.activity_id=p.activity_id
+            WHERE p.activity_id=a.id AND p.application_status='APPROVED' AND p.admin_revision IS NOT NULL
+            AND l.change_type='APPLICATION_GENERATED'))</sql>
     <sql id="activityColumns">
         a.id, a.activity_name, a.type_id, t.type_name, a.description, a.location,
+        <include refid="publicationCondition"/> AS awaiting_publication,
         a.start_time, a.end_time, a.signup_start_time, a.signup_end_time,
-        a.max_participants, a.status, a.creator_id, u.real_name AS creator_name,
-        a.cancel_reason, a.create_time, a.update_time
+        a.max_participants, a.status, a.creator_id, a.attendance_mode, a.force_participation, u.real_name AS creator_name,
+        a.cancel_reason, a.archive_time, a.poster_file_id,
+        pf.url AS poster_url,
+        a.create_time, a.update_time,
+        <!-- 当前有效报名：只统计 status=1，且活动本身未取消；
+             取消活动保留的原始报名记录不计入（与 Dashboard 统计口径一致）。
+             标量子查询按活动聚合，不会因其他 JOIN 重复计数 -->
+        (SELECT COUNT(*) FROM registration r
+          WHERE r.activity_id = a.id AND r.status = 1 AND a.status &lt;&gt; 5)
+            AS current_registration_count,
+        (SELECT aa.audit_result FROM activity_audit aa
+          WHERE aa.activity_id = a.id ORDER BY aa.id DESC LIMIT 1) AS latest_audit_result,
+        (SELECT aa.reject_reason FROM activity_audit aa
+          WHERE aa.activity_id = a.id ORDER BY aa.id DESC LIMIT 1) AS latest_reject_reason
     </sql>
 
     <sql id="activityWhere">
         <where>
+            <if test="visibleOrganizationIds != null">
+                <choose>
+                    <when test="visibleOrganizationIds.size() > 0">
+                        AND EXISTS (SELECT 1 FROM activity_organization ao
+                            WHERE ao.activity_id = a.id AND ao.organization_role = 'HOST' AND ao.organization_id IN
+                            <foreach collection="visibleOrganizationIds" item="orgId" open="(" separator="," close=")">#{orgId}</foreach>)
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <if test="hostOrganizationId != null">
+                AND EXISTS (SELECT 1 FROM activity_organization h WHERE h.activity_id = a.id
+                    AND h.organization_role = 'HOST' AND h.organization_id = #{hostOrganizationId})
+            </if>
+            <if test="undertakingOrganizationId != null">
+                AND EXISTS (SELECT 1 FROM activity_organization t WHERE t.activity_id = a.id
+                    AND t.organization_role = 'UNDERTAKING' AND t.organization_id = #{undertakingOrganizationId})
+            </if>
+            <if test="organizationName != null and organizationName != ''">
+                AND EXISTS (SELECT 1 FROM activity_organization ao JOIN organization o ON o.id = ao.organization_id
+                    WHERE ao.activity_id = a.id AND INSTR(o.org_name, #{organizationName}) > 0)
+            </if>
             <if test="keyword != null and keyword != ''">
                 AND a.activity_name LIKE CONCAT('%', #{keyword}, '%')
             </if>
             <if test="typeId != null">
                 AND a.type_id = #{typeId}
             </if>
+            <if test="awaitingPublication != null and awaitingPublication">
+                AND <include refid="publicationCondition"/>
+            </if>
             <if test="status != null">
                 AND a.status = #{status}
             </if>
+            <if test="auditRejected != null and auditRejected">
+                AND a.status = 0
+                AND (SELECT aa.audit_result FROM activity_audit aa
+                      WHERE aa.activity_id = a.id ORDER BY aa.id DESC LIMIT 1) = 2
+            </if>
             <if test="creatorId != null">
                 AND a.creator_id = #{creatorId}
+                AND (NOT EXISTS (SELECT 1 FROM activity_organization l WHERE l.activity_id=a.id)
+                  OR EXISTS (SELECT 1 FROM activity_organization l WHERE l.activity_id=a.id
+                             AND l.organization_id=#{ownerOrganization}))
             </if>
             <if test="minStatus != null">
                 AND a.status &gt;= #{minStatus}
@@ -31,7 +80,7 @@
                 AND a.start_time &gt;= #{startTime}
             </if>
             <if test="endTime != null">
-                AND a.start_time &lt;= #{endTime}
+                AND a.start_time &lt; DATE_ADD(#{endTime},INTERVAL 1 MINUTE)
             </if>
         </where>
     </sql>
@@ -41,8 +90,18 @@
         FROM activity a
         LEFT JOIN activity_type t ON t.id = a.type_id
         LEFT JOIN sys_user u ON u.id = a.creator_id
+        LEFT JOIN sys_file pf ON pf.id = a.poster_file_id
         <include refid="activityWhere"/>
-        ORDER BY a.id DESC
+        <choose>
+            <!-- 热门：按真实有效报名数排序（registration.status=1 且活动未取消 a.status!=5），
+                 并列时按活动 id 倒序，保证分页结果稳定；不使用任何前端热度字段 -->
+            <when test="sort != null and sort == 'hot'">
+                ORDER BY current_registration_count DESC, a.id DESC
+            </when>
+            <otherwise>
+                ORDER BY a.id DESC
+            </otherwise>
+        </choose>
         LIMIT #{offset}, #{pageSize}
     </select>
 
@@ -52,10 +111,29 @@
         <include refid="activityWhere"/>
     </select>
 
+    <!-- 导出使用：与列表完全相同的筛选/排序；服务层按批次循环取全量 -->
+    <select id="selectActivityListForExport" resultType="com.xingong.activitymanage.activity.vo.ActivityVO">
+        SELECT <include refid="activityColumns"/>
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        LEFT JOIN sys_user u ON u.id = a.creator_id
+        LEFT JOIN sys_file pf ON pf.id = a.poster_file_id
+        <include refid="activityWhere"/>
+        <choose>
+            <when test="sort != null and sort == 'hot'">
+                ORDER BY current_registration_count DESC, a.id DESC
+            </when>
+            <otherwise>
+                ORDER BY a.id DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
     <select id="selectById" resultType="com.xingong.activitymanage.activity.entity.Activity">
         SELECT id, activity_name, type_id, description, location,
                start_time, end_time, signup_start_time, signup_end_time,
-               max_participants, status, creator_id, cancel_reason
+               max_participants, status, creator_id, attendance_mode, force_participation, cancel_reason, archive_time, poster_file_id
         FROM activity
         WHERE id = #{id}
     </select>
@@ -63,7 +141,7 @@
     <select id="selectByIdForUpdate" resultType="com.xingong.activitymanage.activity.entity.Activity">
         SELECT id, activity_name, type_id, description, location,
                start_time, end_time, signup_start_time, signup_end_time,
-               max_participants, status, creator_id, cancel_reason
+               max_participants, status, creator_id, attendance_mode, force_participation, cancel_reason, archive_time, poster_file_id
         FROM activity
         WHERE id = #{id}
         FOR UPDATE
@@ -74,16 +152,17 @@
         FROM activity a
         LEFT JOIN activity_type t ON t.id = a.type_id
         LEFT JOIN sys_user u ON u.id = a.creator_id
+        LEFT JOIN sys_file pf ON pf.id = a.poster_file_id
         WHERE a.id = #{id}
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO activity (activity_name, type_id, description, location,
                               start_time, end_time, signup_start_time, signup_end_time,
-                              max_participants, status, creator_id)
+                              max_participants, status, creator_id, attendance_mode, force_participation)
         VALUES (#{activityName}, #{typeId}, #{description}, #{location},
                 #{startTime}, #{endTime}, #{signupStartTime}, #{signupEndTime},
-                #{maxParticipants}, #{status}, #{creatorId})
+                #{maxParticipants}, #{status}, #{creatorId}, #{attendanceMode}, #{forceParticipation})
     </insert>
 
     <update id="update">
@@ -102,8 +181,16 @@
 
     <update id="updatePartial">
         UPDATE activity
-        SET description = #{description}, location = #{location}
+        SET description = #{description}
         WHERE id = #{id}
+    </update>
+
+    <update id="updateLocation">
+        UPDATE activity SET location = #{location} WHERE id = #{id}
+    </update>
+
+    <update id="updateMaxParticipants">
+        UPDATE activity SET max_participants = #{maxParticipants} WHERE id = #{id}
     </update>
 
     <update id="updateStatus">
@@ -114,6 +201,115 @@
         UPDATE activity SET status = #{status}, cancel_reason = #{cancelReason} WHERE id = #{id}
     </update>
 
+    <update id="updateTimes">
+        UPDATE activity
+        SET start_time = #{startTime},
+            end_time = #{endTime},
+            signup_start_time = #{signupStartTime},
+            signup_end_time = #{signupEndTime}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateArchive">
+        UPDATE activity
+        SET status = #{status}, archive_time = #{archiveTime}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 活动海报：文件ID为空表示移除海报；唯一索引保证一张海报只挂一个活动 -->
+    <update id="updatePoster">
+        UPDATE activity SET poster_file_id = #{posterFileId} WHERE id = #{id}
+    </update>
+
+    <select id="selectActivityIdByPosterFileId" resultType="long">
+        SELECT id FROM activity WHERE poster_file_id = #{fileId} LIMIT 1
+    </select>
+
+    <select id="selectStats" resultType="com.xingong.activitymanage.activity.vo.ActivityStatsVO">
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(CASE WHEN status = 0 THEN 1 ELSE 0 END), 0) AS draft,
+               COALESCE(SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), 0) AS pending,
+               COALESCE(SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END), 0) AS published,
+               COALESCE(SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END), 0) AS in_progress,
+               COALESCE(SUM(CASE WHEN status = 4 THEN 1 ELSE 0 END), 0) AS ended,
+               COALESCE(SUM(CASE WHEN status = 5 THEN 1 ELSE 0 END), 0) AS cancelled,
+               COALESCE(SUM(CASE WHEN status = 6 THEN 1 ELSE 0 END), 0) AS archived
+        FROM activity a
+        <include refid="activityWhere"/>
+    </select>
+
+    <!-- ==================== 负责人管理 ==================== -->
+
+    <select id="selectOwnerCandidates" resultType="com.xingong.activitymanage.activity.vo.ActivityOwnerCandidateVO">
+        SELECT DISTINCT u.id, u.username, u.real_name
+        FROM sys_user u
+        INNER JOIN global_builtin_assignment ur ON ur.user_id = u.id
+        INNER JOIN builtin_global_role r ON r.id = ur.role_id AND r.role_code = 'ACTIVITY_OWNER'
+        WHERE u.status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (u.username LIKE CONCAT('%', #{keyword}, '%')
+                 OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY u.real_name, u.id
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateCreatorId">
+        UPDATE activity
+        SET creator_id = #{creatorId}
+        WHERE id = #{id}
+    </update>
+
+    <select id="countOwnerChangeLogs" resultType="int">
+        SELECT COUNT(*)
+        FROM activity_change_log
+        WHERE activity_id = #{activityId}
+          AND change_type IN ('OWNER_ASSIGN', 'OWNER_TRANSFER')
+    </select>
+
+    <select id="selectOwnerChangeLogs"
+            resultType="com.xingong.activitymanage.activity.vo.ActivityOwnerChangeVO">
+        SELECT l.id, l.activity_id, a.activity_name,
+               CAST(l.old_value AS UNSIGNED) AS old_owner_id,
+               ou.username AS old_owner_username, ou.real_name AS old_owner_name,
+               CAST(l.new_value AS UNSIGNED) AS new_owner_id,
+               nu.username AS new_owner_username, nu.real_name AS new_owner_name,
+               l.operator_id, op.real_name AS operator_name,
+               l.change_type, l.reason, l.create_time
+        FROM activity_change_log l
+        INNER JOIN activity a ON a.id = l.activity_id
+        LEFT JOIN sys_user ou ON ou.id = CAST(l.old_value AS UNSIGNED)
+        LEFT JOIN sys_user nu ON nu.id = CAST(l.new_value AS UNSIGNED)
+        LEFT JOIN sys_user op ON op.id = l.operator_id
+        WHERE l.activity_id = #{activityId}
+          AND l.change_type IN ('OWNER_ASSIGN', 'OWNER_TRANSFER')
+        ORDER BY l.id DESC
+    </select>
+
+    <!-- ==================== 变更历史 ==================== -->
+
+    <insert id="insertChangeLog" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO activity_change_log
+            (activity_id, batch_no, change_type, field_name, old_value, new_value, reason, operator_id)
+        VALUES
+            (#{activityId}, #{batchNo}, #{changeType}, #{fieldName}, #{oldValue}, #{newValue},
+             #{reason}, #{operatorId})
+    </insert>
+
+    <select id="selectChangeLogsByActivityId" resultType="com.xingong.activitymanage.activity.vo.ActivityChangeVO">
+        SELECT l.id, l.activity_id, l.batch_no, l.change_type, l.field_name,
+               l.old_value, l.new_value, l.reason, l.operator_id,
+               u.real_name AS operator_name, l.create_time
+        FROM activity_change_log l
+        LEFT JOIN sys_user u ON u.id = l.operator_id
+        WHERE l.activity_id = #{activityId}
+        ORDER BY l.id DESC
+    </select>
+
+    <delete id="deleteChangeLogsByActivityId">
+        DELETE FROM activity_change_log WHERE activity_id = #{activityId}
+    </delete>
+
     <!-- 状态机自动流转：已发布 → 进行中（已到开始时间且未到结束时间） -->
     <update id="autoStartInProgress">
         UPDATE activity
@@ -121,8 +317,8 @@
         WHERE status = 2
           AND start_time IS NOT NULL
           AND end_time IS NOT NULL
-          AND start_time &lt;= #{now}
-          AND end_time &gt; #{now}
+          AND start_time &lt; DATE_ADD(DATE_FORMAT(#{now},'%Y-%m-%d %H:%i:00'),INTERVAL 1 MINUTE)
+          AND end_time &gt;= DATE_ADD(DATE_FORMAT(#{now},'%Y-%m-%d %H:%i:00'),INTERVAL 1 MINUTE)
     </update>
 
     <!-- 状态机自动流转：已发布/进行中 → 已结束（已过结束时间，含停机期间错过「进行中」的活动） -->
@@ -131,7 +327,7 @@
         SET status = 4
         WHERE status IN (2, 3)
           AND end_time IS NOT NULL
-          AND end_time &lt;= #{now}
+          AND end_time &lt; DATE_ADD(DATE_FORMAT(#{now},'%Y-%m-%d %H:%i:00'),INTERVAL 1 MINUTE)
     </update>
 
     <delete id="deleteById">
@@ -186,7 +382,34 @@
         FROM activity_skill_condition c
         INNER JOIN tag t ON t.id = c.tag_id
         WHERE c.activity_id = #{activityId}
-        ORDER BY t.id
+        ORDER BY t.sort_order, t.id
+    </select>
+
+    <select id="selectSkillConditionTags" resultType="com.xingong.activitymanage.activity.vo.TagVO">
+        SELECT t.id, t.tag_name, t.tag_type, t.category_id, ca.category_name,
+               ca.sort_order AS category_sort_order, t.sort_order, t.status
+        FROM activity_skill_condition c
+        INNER JOIN tag t ON t.id = c.tag_id
+        LEFT JOIN tag_category ca ON ca.id = t.category_id
+        WHERE c.activity_id = #{activityId}
+        ORDER BY ca.sort_order, t.sort_order, t.id
+    </select>
+
+    <select id="selectInterestTagIds" resultType="long">
+        SELECT tag_id FROM activity_interest_tag
+        WHERE activity_id = #{activityId}
+        ORDER BY tag_id
+    </select>
+
+    <select id="selectInterestTags" resultType="com.xingong.activitymanage.activity.vo.TagVO">
+        SELECT t.id, t.tag_name, t.tag_type, t.category_id, ca.category_name,
+               ca.sort_order AS category_sort_order, t.sort_order, t.status, t.review_status
+        FROM activity_interest_tag ait
+        INNER JOIN tag t ON t.id = ait.tag_id
+        LEFT JOIN tag_category ca ON ca.id = t.category_id
+        WHERE ait.activity_id = #{activityId}
+          AND t.tag_type = 1
+        ORDER BY ca.sort_order, t.sort_order, t.id
     </select>
 
     <insert id="insertMajorConditions">
@@ -216,6 +439,17 @@
             (#{activityId}, #{item})
         </foreach>
     </insert>
+
+    <insert id="insertInterestTags">
+        INSERT INTO activity_interest_tag (activity_id, tag_id) VALUES
+        <foreach collection="ids" item="item" separator=",">
+            (#{activityId}, #{item})
+        </foreach>
+    </insert>
+
+    <delete id="deleteInterestTags">
+        DELETE FROM activity_interest_tag WHERE activity_id = #{activityId}
+    </delete>
 
     <delete id="deleteMajorConditions">
         DELETE FROM activity_major_condition WHERE activity_id = #{activityId}
@@ -255,6 +489,22 @@
         <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
     </select>
 
+    <select id="countEnabledSkillTags" resultType="long">
+        SELECT COUNT(*) FROM tag WHERE tag_type = 2 AND status = 1 AND id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <select id="countInterestTags" resultType="long">
+        SELECT COUNT(*) FROM tag WHERE tag_type = 1 AND id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <select id="countPublicInterestTags" resultType="long">
+        SELECT COUNT(*) FROM tag
+        WHERE tag_type = 1 AND status = 1 AND review_status = 1 AND id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
     <!-- ==================== 审核记录 ==================== -->
 
     <insert id="insertAudit" useGeneratedKeys="true" keyProperty="id">
@@ -276,11 +526,32 @@
 
     <!-- ==================== 已报名活动冲突检测 ==================== -->
 
+    <!--
+      已报名活动冲突：只看仍在生命周期内的活动。
+      已取消(5)/已归档(6)的活动即使保留着 status=1 的历史报名，也不再占用学生时间，
+      否则学生取消活动后仍会被已取消活动判定为冲突，无法报名其他活动。
+    -->
     <select id="selectRegisteredByStudent" resultType="com.xingong.activitymanage.activity.entity.Activity">
         SELECT a.id, a.activity_name, a.start_time, a.end_time
         FROM activity a
         INNER JOIN registration r ON r.activity_id = a.id
-        WHERE r.student_id = #{studentId} AND r.status = 1 AND a.id != #{excludeActivityId}
+        WHERE r.student_id = #{studentId}
+          AND r.status = 1
+          AND a.id != #{excludeActivityId}
+          AND a.status IN (2, 3, 4)
     </select>
 
+    <select id="targetLabels" resultType="com.xingong.activitymanage.activity.mapper.ActivityMapper$TargetLabel">
+        SELECT activity_id,scope_type,organization_name_snapshot AS name FROM activity_participation_scope
+        WHERE activity_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        ORDER BY id
+    </select>
+    <select id="participation" resultType="com.xingong.activitymanage.activity.mapper.ActivityMapper$Participation">
+        SELECT CASE WHEN a.force_participation=1 AND a.status IN (0,1) THEN
+          (SELECT COUNT(*) <include refid="com.xingong.activitymanage.activity.mapper.RegistrationMapper.eligible"/>)
+          ELSE (SELECT COUNT(*) FROM registration WHERE activity_id=a.id AND source_type='FORCED') END AS expected,
+          (SELECT COUNT(*) FROM registration WHERE activity_id=a.id AND source_type='FORCED' AND status=1) AS automatic,
+          (SELECT COUNT(*) FROM registration WHERE activity_id=a.id AND status=1) AS registered
+        FROM activity a WHERE a.id=#{id}
+    </select>
 </mapper>

@@ -1,21 +1,31 @@
 # 本地私有配置模板 —— 复制本文件为 application-local.yml 后填入真实值
 # application-local.yml 已被 .gitignore 排除，不会提交到仓库
 #
-# 说明：application.yml 中默认激活 local profile，因此该文件必须存在，否则
-#   数据库口令为空、JWT 密钥为空，服务将无法连接数据库 / 无法签发 Token。
+# 说明：application.yml 中默认激活 local profile；数据库口令与 JWT 密钥
+#   都从环境变量读取且不提供默认值，缺失时启动会失败。
 #
-# 也可改用环境变量覆盖，无需本文件：
+# 必需的环境变量：
 #   Windows:  set DB_PASSWORD=xxx && set JWT_SECRET=yyy
 #   Linux:    export DB_PASSWORD=xxx JWT_SECRET=yyy
 
 spring:
   datasource:
     # 本机 MySQL 口令
-    password: 'change-me'
+    password: ${DB_PASSWORD}
 
 token:
-  # JWT 签名密钥，至少 32 字符；生产环境务必替换为随机值
-  secret: 'change-me-to-a-random-secret-at-least-32-chars'
+  # JWT 签名密钥必须通过环境变量 JWT_SECRET 或本地未跟踪配置提供，
+  # 且至少 32 字节；示例文件不提供任何可用的默认密钥。
+  secret: ${JWT_SECRET:}
+
+# 课表学期（课程冲突检测的周次基准）
+# semester-start 必须填「本学期第 1 周的星期一」，格式 yyyy-MM-dd，且必须真的是星期一；
+# semester-weeks 为含第 1 周在内的教学周数。请按当学期真实教务日历填写，不要照抄示例。
+# 留空或填错会在启动阶段直接失败（防止学期外静默跳过课程冲突检测）。
+# 示例（务必替换为当前真实学期）：2026-09-07
+schedule:
+  semester-start: ''
+  semester-weeks: 20
 
 # 微信小程序登录
 # 本地开发（无真实小程序凭据）保持 resolver: dev，无需填 app-id / app-secret；
@@ -25,3 +35,13 @@ wx:
     resolver: dev
     app-id: ''
     app-secret: ''
+
+# Spring Boot -> 独立 AI 服务网关（可选）
+# 本地默认 http://127.0.0.1:8001；生产必须使用内网/本机地址，不要把该地址暴露到前端。
+# service-token 必须与 ai-service/.env 的 AI_SERVICE_TOKEN 保持一致；为空时 AI 服务不启用认证。
+ai:
+  service:
+    base-url: 'http://127.0.0.1:8001'
+    service-token: ''
+    connect-timeout-ms: 3000
+    read-timeout-ms: 310000

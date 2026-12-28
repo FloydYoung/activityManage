@@ -4,22 +4,24 @@
 <mapper namespace="com.xingong.activitymanage.system.mapper.SysRoleMapper">
 
     <select id="selectRolesByUserId" resultType="com.xingong.activitymanage.system.entity.SysRole">
-        SELECT r.id, r.role_code, r.role_name, r.description
-        FROM sys_role r
-        INNER JOIN sys_user_role ur ON ur.role_id = r.id
+        SELECT r.base_id id, r.role_code, r.role_name, r.description
+        FROM builtin_global_role r
+        INNER JOIN (SELECT user_id,directory_id role_id FROM role_assignment WHERE kind='GLOBAL') ur ON ur.role_id = r.id
         WHERE ur.user_id = #{userId}
     </select>
 
     <select id="selectAll" resultType="com.xingong.activitymanage.system.entity.SysRole">
-        SELECT id, role_code, role_name, description
-        FROM sys_role
+        SELECT base_id id, role_code, role_name, description FROM builtin_global_role
+        UNION ALL
+        SELECT base_id id, role_code, role_name, description FROM builtin_org_role
+        WHERE role_code IN ('FINANCE_APPROVER','FINANCE_MANAGER')
         ORDER BY id
     </select>
 
     <select id="selectRoleRefsByUserIds" resultType="com.xingong.activitymanage.system.vo.UserRoleVO">
-        SELECT ur.user_id, r.id AS role_id, r.role_code, r.role_name
-        FROM sys_user_role ur
-        INNER JOIN sys_role r ON r.id = ur.role_id
+        SELECT ur.user_id, r.base_id AS role_id, r.role_code, r.role_name
+        FROM (SELECT user_id,directory_id role_id FROM role_assignment WHERE kind='GLOBAL') ur
+        INNER JOIN builtin_global_role r ON r.id = ur.role_id
         WHERE ur.user_id IN
         <foreach collection="userIds" item="uid" open="(" separator="," close=")">
             #{uid}
@@ -27,12 +29,11 @@
     </select>
 
     <insert id="insertUserRole">
-        INSERT INTO sys_user_role (user_id, role_id)
-        VALUES (#{userId}, #{roleId})
+        INSERT INTO role_assignment(kind,user_id,directory_id) VALUES ('GLOBAL',#{userId}, (SELECT id FROM builtin_global_role WHERE base_id=#{roleId}))
     </insert>
 
     <delete id="deleteUserRoleByUserId">
-        DELETE FROM sys_user_role WHERE user_id = #{userId}
+        DELETE FROM role_assignment WHERE kind='GLOBAL' AND user_id = #{userId}
     </delete>
 
 </mapper>

@@ -96,13 +96,13 @@ class WxAuthTest {
         jdbcTemplate.update("INSERT INTO sys_user(username, password, real_name, status) VALUES(?,?,?,?)",
                 username, passwordEncoder.encode(PASSWORD), "P15微信测试用户" + s, status);
         Long uid = jdbcTemplate.queryForObject("SELECT id FROM sys_user WHERE username=?", Long.class, username);
-        jdbcTemplate.update("INSERT INTO sys_user_role(user_id, role_id) VALUES(?,?)", uid, roleId(roleCode));
+        jdbcTemplate.update("INSERT INTO role_assignment(kind,user_id,directory_id) VALUES ('GLOBAL',?,?)", uid, roleId(roleCode));
         userIds.add(uid);
         return uid;
     }
 
     private Long roleId(String roleCode) {
-        return jdbcTemplate.queryForObject("SELECT id FROM sys_role WHERE role_code=?", Long.class, roleCode);
+        return jdbcTemplate.queryForObject("SELECT id FROM builtin_global_role WHERE role_code=?", Long.class, roleCode);
     }
 
     private String usernameOf(Long userId) {
@@ -125,7 +125,7 @@ class WxAuthTest {
     void cleanup() {
         for (Long uid : userIds) {
             jdbcTemplate.update("DELETE FROM sys_user_wechat WHERE user_id=?", uid);
-            jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id=?", uid);
+            jdbcTemplate.update("DELETE FROM role_assignment WHERE kind='GLOBAL' AND user_id=?", uid);
             jdbcTemplate.update("DELETE FROM sys_user WHERE id=?", uid);
         }
         userIds.clear();
@@ -187,6 +187,16 @@ class WxAuthTest {
         Map<String, Object> body = wxLoginBody(code);
         body.put("username", username);
         body.put("password", password);
+        return body;
+    }
+
+    private Map<String, Object> miniLoginBody(String code, String username, String password) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("username", username);
+        body.put("password", password);
+        if (code != null) {
+            body.put("code", code);
+        }
         return body;
     }
 
@@ -266,15 +276,56 @@ class WxAuthTest {
     }
 
     @Test
-    void 绑定_同一账号绑定第二个微信_拒绝() {
+    void 绑定_账号已绑定真实微信_拒绝() {
         Long uid = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_ENABLED);
-
-        assertEquals(200, post("/api/auth/wx-bind", wxBindBody("c-wx-1", usernameOf(uid), PASSWORD)).code());
+        insertBinding(uid, "wx_real_openid_existing");
 
         Resp again = post("/api/auth/wx-bind", wxBindBody("c-wx-2", usernameOf(uid), PASSWORD));
         assertEquals(600, again.code());
         assertEquals("该账号已绑定其他微信", again.message());
         assertEquals(1L, bindingCount(uid), "一个系统账号只能有一条绑定关系");
+        assertEquals("wx_real_openid_existing", jdbcTemplate.queryForObject(
+                "SELECT openid FROM sys_user_wechat WHERE user_id=?", String.class, uid),
+                "真实微信绑定不得被静默替换");
+    }
+
+    @Test
+    void 绑定_开发期遗留绑定_原地替换且不新增记录() {
+        Long uid = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_ENABLED);
+        assertEquals(200, post("/api/auth/wx-bind", wxBindBody("c-dev-old", usernameOf(uid), PASSWORD)).code());
+
+        Long bindingId = jdbcTemplate.queryForObject(
+                "SELECT id FROM sys_user_wechat WHERE user_id=?", Long.class, uid);
+
+        // 开发解析器下每次 wx.login() 的 code 都不同，再次绑定同一账号必须成功
+        Resp again = post("/api/auth/wx-bind", wxBindBody("c-dev-new", usernameOf(uid), PASSWORD));
+        assertEquals(200, again.code(), again.detail());
+        assertNotNull(again.token());
+
+        assertEquals(1L, bindingCount(uid), "换绑不得新增第二条绑定记录");
+        assertEquals(bindingId, jdbcTemplate.queryForObject(
+                "SELECT id FROM sys_user_wechat WHERE user_id=?", Long.class, uid),
+                "换绑必须复用原有记录，不删除、不重建");
+        assertEquals(DevWxCodeResolver.DEV_OPENID_PREFIX + "c-dev-new", jdbcTemplate.queryForObject(
+                "SELECT openid FROM sys_user_wechat WHERE user_id=?", String.class, uid));
+    }
+
+    @Test
+    void 绑定_开发期遗留绑定_可用真实微信身份迁移() {
+        Long uid = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_ENABLED);
+        insertBinding(uid, DevWxCodeResolver.DEV_OPENID_PREFIX + "c-legacy");
+
+        // 模拟已切换到真实解析器：同一账号重新走一次绑定流程
+        WxAuthService realResolverService = new WxAuthServiceImpl(
+                code -> "oReal_" + code,
+                wechatBindingMapper, sysUserMapper, sysRoleMapper, passwordEncoder, authService);
+
+        String token = realResolverService.bind("c-real", usernameOf(uid), PASSWORD);
+        assertNotNull(token);
+        assertEquals(1L, bindingCount(uid));
+        assertEquals("oReal_c-real", jdbcTemplate.queryForObject(
+                "SELECT openid FROM sys_user_wechat WHERE user_id=?", String.class, uid),
+                "dev: 遗留绑定迁移为真实 openid 后，后续登录才能按稳定身份命中");
     }
 
     // ---------- 3. wx-bind / wx-login：ADMIN 限制 ----------
@@ -334,6 +385,133 @@ class WxAuthTest {
         Resp resp = post("/api/auth/wx-login", wxLoginBody("c-banned"));
         assertEquals(600, resp.code());
         assertEquals("账号已被禁用", resp.message());
+    }
+
+    // ---------- 4b. 小程序账号密码登录（主登录方式） ----------
+
+    /** 只建 sys_user、不分配任何角色的账号（用于验证小程序访问权限） */
+    private Long createUserWithoutRole() {
+        int s = SEQ.incrementAndGet();
+        String username = "p15role" + s;
+        jdbcTemplate.update("INSERT INTO sys_user(username, password, real_name, status) VALUES(?,?,?,?)",
+                username, passwordEncoder.encode(PASSWORD), "P15无角色用户" + s, Constants.USER_STATUS_ENABLED);
+        Long uid = jdbcTemplate.queryForObject("SELECT id FROM sys_user WHERE username=?", Long.class, username);
+        userIds.add(uid);
+        return uid;
+    }
+
+    @Test
+    void 小程序登录_首次自动绑定_之后换code登录不重复绑定() {
+        Long uid = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_ENABLED);
+
+        Resp first = post("/api/auth/mini-login",
+                miniLoginBody("mini-code-1", usernameOf(uid), PASSWORD));
+        assertEquals(200, first.code(), first.detail());
+        assertNotNull(first.token());
+        assertEquals("CREATED", first.data().get("bindingStatus"));
+        assertEquals(1L, bindingCount(uid), "首次登录应完成一次微信绑定");
+
+        String openidAfterFirst = jdbcTemplate.queryForObject(
+                "SELECT openid FROM sys_user_wechat WHERE user_id=?", String.class, uid);
+
+        // 模拟重新打开开发者工具 / 清除缓存：code 必然不同
+        Resp second = post("/api/auth/mini-login",
+                miniLoginBody("mini-code-2", usernameOf(uid), PASSWORD));
+        assertEquals(200, second.code(), second.detail());
+        assertNotNull(second.token());
+        assertEquals("BOUND", second.data().get("bindingStatus"), "已有绑定时不得再次进入绑定流程");
+        assertEquals(1L, bindingCount(uid), "不得重复创建绑定记录");
+        assertEquals(openidAfterFirst, jdbcTemplate.queryForObject(
+                "SELECT openid FROM sys_user_wechat WHERE user_id=?", String.class, uid),
+                "后续登录不得因 code 变化而改写绑定");
+
+        Resp info = call("GET", "/api/auth/info", null, second.token());
+        assertEquals(200, info.code());
+        assertEquals(uid.intValue(), ((Number) info.data().get("userId")).intValue(),
+                "必须使用原学生账号身份");
+        assertEquals(List.of(Constants.ROLE_STUDENT), info.data().get("roles"));
+    }
+
+    @Test
+    void 小程序登录_密码错误_拒绝且不绑定() {
+        Long uid = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_ENABLED);
+        Resp resp = post("/api/auth/mini-login",
+                miniLoginBody("mini-bad", usernameOf(uid), "wrong-password"));
+
+        assertEquals(600, resp.code());
+        assertEquals(BAD_CREDENTIAL, resp.message());
+        assertEquals(0L, bindingCount(uid), "登录失败不得写入绑定关系");
+    }
+
+    @Test
+    void 小程序登录_禁用账号_拒绝() {
+        Long uid = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_DISABLED);
+        Resp resp = post("/api/auth/mini-login",
+                miniLoginBody("mini-disabled", usernameOf(uid), PASSWORD));
+
+        assertEquals(600, resp.code());
+        assertEquals("账号已被禁用", resp.message());
+        assertEquals(0L, bindingCount(uid));
+    }
+
+    @Test
+    void 小程序登录_ADMIN账号_拒绝() {
+        Long adminId = createUser(Constants.ROLE_ADMIN, Constants.USER_STATUS_ENABLED);
+        Resp resp = post("/api/auth/mini-login",
+                miniLoginBody("mini-admin", usernameOf(adminId), PASSWORD));
+
+        assertEquals(600, resp.code());
+        assertEquals(ADMIN_REJECT, resp.message());
+        assertEquals(0L, bindingCount(adminId));
+    }
+
+    @Test
+    void 小程序登录_无学生或负责人角色_拒绝() {
+        Long uid = createUserWithoutRole();
+        Resp resp = post("/api/auth/mini-login",
+                miniLoginBody("mini-roleless", usernameOf(uid), PASSWORD));
+
+        assertEquals(600, resp.code());
+        assertEquals("当前账号没有小程序访问权限", resp.message());
+        assertEquals(0L, bindingCount(uid));
+    }
+
+    @Test
+    void 小程序登录_微信已绑定其他账号_登录成功且不重复绑定() {
+        Long other = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_ENABLED);
+        insertBinding(other, DevWxCodeResolver.DEV_OPENID_PREFIX + "mini-taken");
+
+        Long uid = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_ENABLED);
+        Resp resp = post("/api/auth/mini-login",
+                miniLoginBody("mini-taken", usernameOf(uid), PASSWORD));
+
+        assertEquals(200, resp.code(), resp.detail());
+        assertNotNull(resp.token(), "微信归属冲突不得阻断账号密码登录");
+        assertEquals("CONFLICT", resp.data().get("bindingStatus"));
+        assertEquals(0L, bindingCount(uid), "不得占用其他账号的微信绑定");
+    }
+
+    @Test
+    void 小程序登录_未提供code_仍可登录且不建立绑定() {
+        Long uid = createUser(Constants.ROLE_STUDENT, Constants.USER_STATUS_ENABLED);
+        Resp resp = post("/api/auth/mini-login",
+                miniLoginBody(null, usernameOf(uid), PASSWORD));
+
+        assertEquals(200, resp.code(), resp.detail());
+        assertNotNull(resp.token());
+        assertEquals("SKIPPED", resp.data().get("bindingStatus"));
+        assertEquals(0L, bindingCount(uid));
+    }
+
+    @Test
+    void 小程序登录_OWNER角色_可正常登录() {
+        Long ownerId = createUser(Constants.ROLE_ACTIVITY_OWNER, Constants.USER_STATUS_ENABLED);
+        Resp resp = post("/api/auth/mini-login",
+                miniLoginBody("mini-owner", usernameOf(ownerId), PASSWORD));
+        assertEquals(200, resp.code(), resp.detail());
+
+        Resp info = call("GET", "/api/auth/info", null, resp.token());
+        assertEquals(List.of(Constants.ROLE_ACTIVITY_OWNER), info.data().get("roles"));
     }
 
     // ---------- 5. 登录态与既有认证链一致 ----------
@@ -446,6 +624,11 @@ class WxAuthTest {
             @Override
             public int updateLastLoginTime(Long userId) {
                 return wechatBindingMapper.updateLastLoginTime(userId);
+            }
+
+            @Override
+            public int replaceDevOpenid(Long id, String openid) {
+                return wechatBindingMapper.replaceDevOpenid(id, openid);
             }
         };
 

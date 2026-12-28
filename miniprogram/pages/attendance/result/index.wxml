@@ -1,0 +1,17 @@
+<view class="sheet">
+  <view class="symbol {{result.success?'ok':''}}">{{result.success?'✓':'!'}}</view>
+  <view class="title">{{result.title || '暂无扫码结果'}}</view>
+  <view class="hint">{{result.hint}}</view>
+  <view class="facts" wx:if="{{result.record}}">
+    <view>{{result.record.activityName}}</view>
+    <view>{{result.record.location || '地点未记录'}} · {{result.record.mode}}</view>
+    <view>签到　{{result.record.arrival}}</view>
+    <view wx:if="{{result.record.dual}}">签退　{{result.record.departure}}</view>
+    <view>{{result.record.state}}</view>
+  </view>
+  <view wx:elif="{{result.success}}" class="facts">{{result.name}} · 扫码 {{result.time}}</view>
+  <button wx:if="{{result.retry}}" bindtap="retry" data-id="{{result.expected}}">重新扫码</button>
+  <button wx:elif="{{result.activityId}}" bindtap="detail">查看活动详情</button>
+  <button bindtap="records" class="light">我的活动记录</button>
+  <view class="hint" bindtap="home">返回首页</view>
+</view>

@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "成长发展",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "empty-state": "/components/empty-state/index",
+    "section-title": "/components/section-title/index",
+    "growth-radar": "/components/growth-radar/index",
+    "growth-donut": "/components/growth-donut/index"
+  }
+}

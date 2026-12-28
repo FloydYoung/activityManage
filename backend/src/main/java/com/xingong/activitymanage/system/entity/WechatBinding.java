@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
  * 微信身份绑定实体（sys_user_wechat）
  *
  * <p>仅记录「微信 openid ↔ sys_user」的对应关系，是登录入口的一部分，
- * 不参与任何业务判定：角色仍来自 sys_user_role，数据归属仍由 JWT 中的 userId 决定。</p>
+ * 不参与任何业务判定：角色仍来自 global_builtin_assignment，数据归属仍由 JWT 中的 userId 决定。</p>
  */
 public class WechatBinding {
 

@@ -3,6 +3,7 @@ package com.xingong.activitymanage.activity.service.impl;
 import com.xingong.activitymanage.activity.dto.EvaluationCreateDTO;
 import com.xingong.activitymanage.activity.dto.EvaluationQuery;
 import com.xingong.activitymanage.activity.service.EvaluationService;
+import com.xingong.activitymanage.activity.vo.EvaluationStatsVO;
 import com.xingong.activitymanage.activity.vo.MyEvaluationVO;
 import com.xingong.activitymanage.common.exception.BusinessException;
 import com.xingong.activitymanage.common.result.PageResult;
@@ -27,6 +28,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -134,6 +137,11 @@ class EvaluationTest {
     private void createAttendance(long registrationId, long operatorId) {
         jdbcTemplate.update("INSERT INTO attendance(registration_id, check_time, operator_id) VALUES(?, NOW(), ?)",
                 registrationId, operatorId);
+    }
+
+    private void createEvaluation(long registrationId, int rating, String content) {
+        jdbcTemplate.update("INSERT INTO evaluation(registration_id, rating, content) VALUES(?,?,?)",
+                registrationId, rating, content);
     }
 
     private void setAuth(long userId, String... roles) {
@@ -387,5 +395,109 @@ class EvaluationTest {
         query.setActivityId(activityId);
         PageResult<?> page = evaluationService.page(query);
         assertEquals(0, page.getTotal());
+    }
+
+    // ---------- 评价统计 ----------
+
+    @Test
+    void 评价统计_无评价时人数为零且平均分为空() {
+        long ownerId = createUser();
+        long activityId = createEndedActivity(ownerId);
+        createRegistration(activityId, createStudent(createUser()), 1);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        EvaluationStatsVO stats = evaluationService.stats(activityId);
+
+        assertEquals(0, stats.getTotal());
+        assertNull(stats.getAverageRating());
+        assertEquals(5, stats.getDistribution().size());
+        for (int i = 0; i < 5; i++) {
+            assertEquals(i + 1, stats.getDistribution().get(i).getRating());
+            assertEquals(0L, stats.getDistribution().get(i).getCount());
+        }
+    }
+
+    @Test
+    void 评价统计_未评价用户不计入分母_平均分与分布正确() {
+        long ownerId = createUser();
+        long activityId = createEndedActivity(ownerId);
+        // 3 名有效报名，仅 2 人评价；未评价的第 3 人不能进入分母，也不能按 0 分处理
+        long r1 = createRegistration(activityId, createStudent(createUser()), 1);
+        long r2 = createRegistration(activityId, createStudent(createUser()), 1);
+        createRegistration(activityId, createStudent(createUser()), 1);
+        createEvaluation(r1, 5, "很好");
+        createEvaluation(r2, 4, "不错");
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        EvaluationStatsVO stats = evaluationService.stats(activityId);
+
+        assertEquals(2, stats.getTotal());
+        assertEquals("4.5", stats.getAverageRating().toPlainString());
+        long[] expected = {0, 0, 0, 1, 1};
+        for (int i = 0; i < 5; i++) {
+            assertEquals(expected[i], stats.getDistribution().get(i).getCount());
+        }
+    }
+
+    @Test
+    void 评价统计_平均分四舍五入到一位小数() {
+        long ownerId = createUser();
+        long activityId = createEndedActivity(ownerId);
+        long r1 = createRegistration(activityId, createStudent(createUser()), 1);
+        long r2 = createRegistration(activityId, createStudent(createUser()), 1);
+        long r3 = createRegistration(activityId, createStudent(createUser()), 1);
+        createEvaluation(r1, 5, null);
+        createEvaluation(r2, 4, null);
+        createEvaluation(r3, 4, null);
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        EvaluationStatsVO stats = evaluationService.stats(activityId);
+
+        assertEquals(3, stats.getTotal());
+        assertEquals("4.3", stats.getAverageRating().toPlainString());
+    }
+
+    @Test
+    void 评价统计_排除已取消报名对应的评价() {
+        long ownerId = createUser();
+        long activityId = createEndedActivity(ownerId);
+        long validRegistrationId = createRegistration(activityId, createStudent(createUser()), 1);
+        long cancelledRegistrationId = createRegistration(activityId, createStudent(createUser()), 0);
+        createEvaluation(validRegistrationId, 5, "有效评价");
+        createEvaluation(cancelledRegistrationId, 1, "已取消报名残留评价");
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        EvaluationStatsVO stats = evaluationService.stats(activityId);
+
+        assertEquals(1, stats.getTotal());
+        assertEquals("5.0", stats.getAverageRating().toPlainString());
+        assertEquals(0L, stats.getDistribution().get(0).getCount());
+        assertEquals(1L, stats.getDistribution().get(4).getCount());
+
+        // 评价列表与统计使用同一有效报名口径
+        EvaluationQuery query = new EvaluationQuery();
+        query.setActivityId(activityId);
+        query.setPageNum(1);
+        query.setPageSize(10);
+        assertEquals(1, evaluationService.page(query).getTotal());
+    }
+
+    @Test
+    void 评价统计_仅当前活动负责人或管理员可查看() {
+        long ownerId = createUser();
+        long otherOwnerId = createUser();
+        long activityId = createEndedActivity(ownerId);
+
+        setAuth(otherOwnerId, "ACTIVITY_OWNER");
+        assertThrows(BusinessException.class, () -> evaluationService.stats(activityId));
+
+        setAuth(ownerId, "ACTIVITY_OWNER");
+        assertNotNull(evaluationService.stats(activityId));
+
+        setAuth(1L, "ADMIN");
+        assertNotNull(evaluationService.stats(activityId));
+
+        setAuth(createUser(), "STUDENT");
+        assertThrows(BusinessException.class, () -> evaluationService.stats(activityId));
     }
 }

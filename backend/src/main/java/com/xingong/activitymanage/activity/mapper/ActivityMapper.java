@@ -3,8 +3,14 @@ package com.xingong.activitymanage.activity.mapper;
 import com.xingong.activitymanage.activity.dto.ActivityQuery;
 import com.xingong.activitymanage.activity.entity.Activity;
 import com.xingong.activitymanage.activity.entity.ActivityAudit;
+import com.xingong.activitymanage.activity.entity.ActivityChangeLog;
 import com.xingong.activitymanage.activity.vo.ActivityAuditVO;
+import com.xingong.activitymanage.activity.vo.ActivityChangeVO;
+import com.xingong.activitymanage.activity.vo.ActivityOwnerCandidateVO;
+import com.xingong.activitymanage.activity.vo.ActivityOwnerChangeVO;
+import com.xingong.activitymanage.activity.vo.ActivityStatsVO;
 import com.xingong.activitymanage.activity.vo.ActivityVO;
+import com.xingong.activitymanage.activity.vo.TagVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -16,6 +22,11 @@ import java.util.List;
  */
 @Mapper
 public interface ActivityMapper {
+    record TargetLabel(Long activityId,String scopeType,String name) {}
+    record Participation(long expected,long automatic,long registered) {}
+    List<TargetLabel> targetLabels(@org.apache.ibatis.annotations.Param("ids") List<Long> ids);
+    Participation participation(@org.apache.ibatis.annotations.Param("id") Long id);
+
 
     // ---------- 活动基础 ----------
     int insert(Activity activity);
@@ -23,13 +34,82 @@ public interface ActivityMapper {
     /** 全量修改（草稿态） */
     int update(Activity activity);
 
-    /** 局部修改（仅简介与地点，已发布/进行中态） */
+    /** 局部修改（仅简介，已发布/进行中态；地点等关键信息必须走变更流程） */
     int updatePartial(Activity activity);
+
+    /** 关键信息变更：单独更新地点 */
+    int updateLocation(@Param("id") Long id, @Param("location") String location);
+
+    /** 关键信息变更：单独更新人数上限 */
+    int updateMaxParticipants(@Param("id") Long id, @Param("maxParticipants") Integer maxParticipants);
 
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
     int updateCancel(@Param("id") Long id, @Param("status") Integer status,
                      @Param("cancelReason") String cancelReason);
+
+    /** 延期 / 关键信息变更：更新时间相关字段 */
+    int updateTimes(@Param("id") Long id,
+                    @Param("startTime") LocalDateTime startTime,
+                    @Param("endTime") LocalDateTime endTime,
+                    @Param("signupStartTime") LocalDateTime signupStartTime,
+                    @Param("signupEndTime") LocalDateTime signupEndTime);
+
+    /** 归档：状态置为已归档并记录归档时间 */
+    int updateArchive(@Param("id") Long id, @Param("status") Integer status,
+                      @Param("archiveTime") LocalDateTime archiveTime);
+
+    /** 设置/移除活动海报（posterFileId 为空即移除） */
+    int updatePoster(@Param("id") Long id, @Param("posterFileId") Long posterFileId);
+
+    /** 海报文件当前被哪个活动引用；未被引用返回 null */
+    Long selectActivityIdByPosterFileId(Long fileId);
+
+    /** 按当前用户可见范围统计各状态活动数 */
+    ActivityStatsVO selectStats(ActivityQuery query);
+
+    // ---------- 负责人管理 ----------
+
+    /** 启用且具有 ACTIVITY_OWNER 角色的可选负责人 */
+    List<ActivityOwnerCandidateVO> selectOwnerCandidates(@Param("keyword") String keyword,
+                                                         @Param("limit") int limit);
+
+    /** 管理员变更活动负责人（当前系统负责人即 creator_id） */
+    int updateCreatorId(@Param("id") Long id, @Param("creatorId") Long creatorId);
+
+    /** 该活动已有多少条负责人变更记录，用于区分首次指派/后续转交 */
+    int countOwnerChangeLogs(@Param("activityId") Long activityId);
+
+    /** 负责人变更历史（按时间倒序） */
+    List<ActivityOwnerChangeVO> selectOwnerChangeLogs(@Param("activityId") Long activityId);
+
+    // ---------- 变更历史 ----------
+    int insertChangeLog(ActivityChangeLog log);
+
+    @org.apache.ibatis.annotations.Select("SELECT stage FROM activity_execution_record WHERE activity_id=#{id} ORDER BY revision DESC LIMIT 1")
+    String executionStage(@Param("id") Long id);
+
+    @org.apache.ibatis.annotations.Select("""
+        <script>
+        SELECT a.id, CASE WHEN h.organization_id IS NULL THEN 'NO_HOST'
+          ELSE COALESCE((SELECT r.stage FROM activity_execution_record r
+            WHERE r.activity_id=a.id ORDER BY r.revision DESC LIMIT 1),'OPEN') END AS owner_stage
+        FROM activity a LEFT JOIN activity_organization h ON h.activity_id=a.id AND h.organization_role='HOST'
+        WHERE a.id IN <foreach collection="ids" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        </script>
+        """)
+    List<ActivityVO> ownerStages(@Param("ids") List<Long> ids);
+
+    @org.apache.ibatis.annotations.Select("""
+        SELECT EXISTS(SELECT 1 FROM activity_application p JOIN activity_change_log l ON l.activity_id=p.activity_id
+          WHERE p.activity_id=#{id} AND p.application_status='APPROVED' AND p.admin_revision IS NOT NULL
+          AND l.change_type='APPLICATION_GENERATED')
+        """)
+    boolean approvedSource(@Param("id") Long id);
+
+    List<ActivityChangeVO> selectChangeLogsByActivityId(Long activityId);
+
+    int deleteChangeLogsByActivityId(Long activityId);
 
     // ---------- 状态机自动流转（定时任务） ----------
 
@@ -49,6 +129,9 @@ public interface ActivityMapper {
     ActivityVO selectActivityVOById(Long id);
 
     List<ActivityVO> selectActivityList(ActivityQuery query);
+
+    /** 导出：与列表相同的筛选条件，不分页 */
+    List<ActivityVO> selectActivityListForExport(ActivityQuery query);
 
     long countActivity(ActivityQuery query);
 
@@ -70,6 +153,14 @@ public interface ActivityMapper {
 
     List<String> selectSkillConditionNames(Long activityId);
 
+    /** 已有技能条件标签明细（含 status/sort），供条件编辑页回填停用标签 */
+    List<TagVO> selectSkillConditionTags(Long activityId);
+
+    // ---------- 活动兴趣标签（独立于技能条件） ----------
+    List<Long> selectInterestTagIds(Long activityId);
+
+    List<TagVO> selectInterestTags(Long activityId);
+
     // ---------- 报名条件写入 ----------
     int insertMajorConditions(@Param("activityId") Long activityId, @Param("ids") List<Long> ids);
 
@@ -87,6 +178,10 @@ public interface ActivityMapper {
 
     int deleteSkillConditions(Long activityId);
 
+    int insertInterestTags(@Param("activityId") Long activityId, @Param("ids") List<Long> ids);
+
+    int deleteInterestTags(Long activityId);
+
     // ---------- 条件 ID 校验 ----------
     long countMajors(@Param("ids") List<Long> ids);
 
@@ -95,6 +190,15 @@ public interface ActivityMapper {
     long countClasses(@Param("ids") List<Long> ids);
 
     long countSkillTags(@Param("ids") List<Long> ids);
+
+    /** 给定ID中「启用且 tag_type=2」的标签数量（新增条件必须为启用标签） */
+    long countEnabledSkillTags(@Param("ids") List<Long> ids);
+
+    /** 给定ID中 tag_type=1 的标签数量 */
+    long countInterestTags(@Param("ids") List<Long> ids);
+
+    /** 给定ID中「审核通过且启用」的兴趣标签数量 */
+    long countPublicInterestTags(@Param("ids") List<Long> ids);
 
     // ---------- 审核记录 ----------
     int insertAudit(ActivityAudit audit);

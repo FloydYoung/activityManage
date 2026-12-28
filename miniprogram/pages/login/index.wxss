@@ -10,14 +10,7 @@
 .brand-logo {
   width: 120rpx;
   height: 120rpx;
-  border-radius: var(--radius-lg);
-  background-color: var(--color-primary);
-  color: #ffffff;
-  font-size: 56rpx;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
 }
 
 .brand-name {

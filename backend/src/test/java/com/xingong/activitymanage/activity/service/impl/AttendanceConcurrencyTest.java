@@ -144,7 +144,7 @@ class AttendanceConcurrencyTest {
                     setAuth(ownerId);
                     ready.countDown();
                     start.await();
-                    attendanceService.manualSignIn(activityId, registrationId);
+                    attendanceService.manualSignIn(activityId, registrationId, "现场核实到场");
                     success.incrementAndGet();
                 } catch (BusinessException e) {
                     fail.incrementAndGet();

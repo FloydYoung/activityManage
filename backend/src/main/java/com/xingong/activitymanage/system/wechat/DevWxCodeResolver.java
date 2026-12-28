@@ -31,7 +31,7 @@ public class DevWxCodeResolver implements WxCodeResolver {
     private static final Logger log = LoggerFactory.getLogger(DevWxCodeResolver.class);
 
     /** 开发环境 openid 前缀，便于在库中一眼区分「非真实微信身份」 */
-    public static final String DEV_OPENID_PREFIX = "dev:";
+    public static final String DEV_OPENID_PREFIX = WxCodeResolver.DEV_OPENID_PREFIX;
 
     /** 与 sys_user_wechat.openid VARCHAR(100) 对齐：前缀 4 + code 上限 64 */
     private static final int MAX_CODE_LENGTH = 64;

@@ -1,12 +1,17 @@
 package com.xingong.activitymanage.activity.service.impl;
 
+import com.xingong.activitymanage.activity.service.ActivityOrganizationService;
+
 import com.xingong.activitymanage.activity.entity.Activity;
 import com.xingong.activitymanage.activity.mapper.ActivityMapper;
+import com.xingong.activitymanage.activity.mapper.AttendanceMapper;
 import com.xingong.activitymanage.activity.mapper.RegistrationMapper;
+import com.xingong.activitymanage.activity.service.ConflictDetector;
 import com.xingong.activitymanage.activity.vo.ConflictCheckVO;
 import com.xingong.activitymanage.activity.vo.ConflictVO;
 import com.xingong.activitymanage.common.exception.BusinessException;
 import com.xingong.activitymanage.common.security.LoginUser;
+import com.xingong.activitymanage.schedule.config.SemesterProperties;
 import com.xingong.activitymanage.schedule.constant.ScheduleConstants;
 import com.xingong.activitymanage.schedule.entity.ScheduleCourse;
 import com.xingong.activitymanage.schedule.mapper.ScheduleMapper;
@@ -18,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -41,6 +47,7 @@ class ConflictPrecheckTest {
     private static final Long USER_ID = 1L;
     private static final Long STUDENT_ID = 3L;
     private static final Long ACTIVITY_ID = 100L;
+    private static final LocalDate SEMESTER_START = LocalDate.of(2026, 3, 2);
 
     private ScheduleMapper scheduleMapper;
     private ActivityMapper activityMapper;
@@ -52,7 +59,11 @@ class ConflictPrecheckTest {
         activityMapper = mock(ActivityMapper.class);
         RegistrationMapper registrationMapper = mock(RegistrationMapper.class);
         StudentMapper studentMapper = mock(StudentMapper.class);
-        service = new RegistrationServiceImpl(registrationMapper, activityMapper, studentMapper, scheduleMapper);
+        AttendanceMapper attendanceMapper = mock(AttendanceMapper.class);
+        service = new RegistrationServiceImpl(registrationMapper, activityMapper,
+                mock(ActivityOrganizationService.class), studentMapper,
+                attendanceMapper, new ConflictDetector(scheduleMapper, activityMapper,
+                        new SemesterProperties(SEMESTER_START, 20)));
 
         StudentVO student = new StudentVO();
         student.setId(STUDENT_ID);
@@ -198,6 +209,19 @@ class ConflictPrecheckTest {
         ConflictCheckVO vo = service.checkConflict(ACTIVITY_ID);
 
         assertTrue(vo.getConflicts().isEmpty(), "单周课程在偶数周不生效");
+    }
+
+    @Test
+    void 学期外活动_预检明确报错而不是返回空冲突() {
+        givenCourses(List.of(course("操作系统", 1, 1, 4, 1, 16,
+                ScheduleConstants.WEEK_TYPE_ALL, "2号楼405")));
+        // 2026-09-01 不在春季学期（2026-03-02 ~ 2026-07-19）内
+        givenActivity(dt("2026-09-01", "10:30:00"), dt("2026-09-01", "11:30:00"));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.checkConflict(ACTIVITY_ID));
+
+        assertTrue(ex.getMessage().contains("无法完成课程冲突校验"), "实际：" + ex.getMessage());
     }
 
     @Test

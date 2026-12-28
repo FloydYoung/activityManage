@@ -1,83 +1,186 @@
 <view class="page">
 
   <!-- ① 欢迎区域 -->
-  <view class="hero">
-    <view class="hero-role">{{roleText}}</view>
+  <view class="hero" wx:if="{{isOwner}}">
+    <view class="hero-brand">
+      <image class="hero-logo" src="/assets/branding/campus-activities.svg" mode="aspectFit" />
+      <text class="hero-brand-name">高校学生活动管理系统</text>
+    </view>
+    <view class="hero-role" wx:if="{{roleText}}">{{roleText}}</view>
     <view class="hero-greet">你好，{{displayName}}</view>
     <view class="hero-sub">{{subGreeting}}</view>
   </view>
+
+  <block wx:else>
+    <view class="welcome">
+      <image class="hero-logo" src="/assets/branding/campus-activities.svg" mode="aspectFit" />
+      <view class="welcome-main">
+        <view class="welcome-title ellipsis">你好，{{displayName || '同学'}}</view>
+        <view class="welcome-brand">高校学生活动管理系统</view>
+      </view>
+      <view class="scan-shortcut" bindtap="scanAttendance"><view class="scan-frame"></view>扫一扫</view>
+    </view>
+    <view class="find">
+      <input class="find-input" placeholder="搜索活动名称或关键词" value="{{searchText}}" maxlength="60"
+        confirm-type="search" bindfocus="showHistory" bindinput="onSearchInput" bindconfirm="search" />
+      <view class="find-action" wx:if="{{searchText || searching}}" bindtap="clearSearch">{{searchText ? '清空' : '收起'}}</view>
+      <view class="find-submit" bindtap="search">搜索</view>
+    </view>
+    <view class="history" wx:if="{{searching && history.length}}">
+      <view class="history-head">最近搜索<text bindtap="clearHistory">清空记录</text></view>
+      <view class="chip ellipsis" wx:for="{{history}}" wx:key="*this" data-word="{{item}}" bindtap="search">{{item}}</view>
+    </view>
+  </block>
 
   <!-- ② 快捷入口 -->
   <view class="quick-wrap">
     <quick-entry items="{{quickEntries}}" bind:select="onQuickEntry" />
   </view>
 
-  <!-- ③ 学生：为你推荐（快捷入口「推荐」滚动定位到这里） -->
+  <!-- ③ 学生：我报名的即将开始的活动（真实报名记录，按开始时间升序） -->
+  <block wx:if="{{!isOwner}}">
+    <section-title title="即将开始" subtitle="已报名的活动" />
+
+    <view class="loading-text" wx:if="{{upcomingLoading && !upcomingDisplay.length}}">正在加载…</view>
+
+    <block wx:elif="{{upcomingDisplay.length}}">
+      <view
+        class="up-card"
+        wx:for="{{upcomingDisplay}}"
+        wx:key="activityId"
+        data-id="{{item.activityId}}"
+        bindtap="onUpcomingTap"
+        hover-class="up-card-hover"
+      >
+        <view class="up-head">
+          <text class="tag tag-primary" wx:if="{{item.typeName}}">{{item.typeName}}</text>
+          <text class="tag" wx:if="{{item.statusName}}">{{item.statusName}}</text>
+          <text class="up-hint" wx:if="{{item.startHint}}">{{item.startHint}}</text>
+        </view>
+        <view class="up-title ellipsis-2">{{item.activityName}}</view>
+        <view class="scan-link" wx:if="{{attendanceRows[item.activityId].scanAction}}" catchtap="scanAttendance" data-id="{{item.activityId}}">{{attendanceRows[item.activityId].scanAction}}</view>
+        <view class="up-meta">
+          <view class="up-meta-row">
+            <view class="meta-icon meta-icon-clock"></view>
+            <text class="up-meta-text ellipsis">{{item.timeText}}</text>
+          </view>
+          <view class="up-meta-row">
+            <view class="meta-icon meta-icon-pin"></view>
+            <text class="up-meta-text ellipsis">{{item.placeText}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{upcomingError}}" class="loading-text" bindtap="onUpcomingRetry">{{upcomingError}} · 点击重试</view>
+      <view class="up-toggle" wx:elif="{{upcomingExpanded && upcomingMore}}" bindtap="loadMoreUpcoming">{{upcomingLoading ? '正在加载…' : '加载更多安排'}}</view>
+      <view
+        class="up-toggle"
+        wx:if="{{upcomingHasMore}}"
+        bindtap="onToggleUpcoming"
+      >{{upcomingExpanded ? '收起' : '展开更多'}}</view>
+    </block>
+
+    <block wx:elif="{{upcomingError}}">
+      <empty-state text="{{upcomingError}}" hint="请检查网络后重试" />
+      <view class="inline-retry" bindtap="onUpcomingRetry">重新加载</view>
+    </block>
+
+    <view class="quiet" wx:else>近期暂无已报名的活动</view>
+  </block>
+
+  <!-- ④ 学生：为你推荐（快捷入口「推荐」滚动定位到这里） -->
   <block wx:if="{{!isOwner}}">
     <view id="recommend">
       <section-title
         title="为你推荐"
-        subtitle="依据兴趣标签、技能标签与历史参与排序，不符合报名条件的活动已由系统预先滤除"
+        subtitle="结合兴趣、技能与参与经历推荐"
       />
     </view>
 
-    <view class="loading-text" wx:if="{{listLoading}}">正在加载…</view>
+    <view class="loading-text" wx:if="{{recommendLoading && !recommendList.length}}">正在加载…</view>
 
-    <block wx:elif="{{recommendList.length}}">
-      <activity-card
-        wx:for="{{recommendList}}"
-        wx:key="activityId"
-        activity="{{item}}"
-        reason="{{item.reasons[0] || ''}}"
-        show-status="{{false}}"
-        badge-text="为你推荐"
-        bind:select="onActivitySelect"
-      />
+    <scroll-view wx:elif="{{recommendList.length}}" class="recommend-strip" scroll-x>
+      <view class="recommend-item" wx:for="{{recommendList}}" wx:key="activityId">
+        <activity-card
+          activity="{{item}}"
+          reason="{{item.reason}}"
+          match-score="{{item.interestMatchScore || 0}}"
+          matched-tags="{{item.matchedInterestTags || []}}"
+          show-status="{{false}}"
+          show-poster="{{false}}"
+          badge-text="为你推荐"
+          bind:select="onActivitySelect"
+        />
+      </view>
+    </scroll-view>
+
+    <block wx:if="{{recommendError}}">
+      <empty-state text="{{recommendError}}" hint="请检查网络后重试" />
+      <view class="inline-retry" bindtap="loadRecommendations">重新加载</view>
     </block>
 
     <empty-state
-      wx:else
+      wx:elif="{{!recommendLoading && !recommendList.length}}"
       text="暂时没有可参加的活动"
       hint="完善兴趣与技能标签后，这里会出现更贴合你的活动"
     />
   </block>
 
-  <!-- ③ 负责人：数据概览（占位数据，见 mock/home.js） -->
+  <!-- ④ 负责人：数据概览（真实接口 /api/dashboard/stats，scope=MINE） -->
   <block wx:if="{{isOwner}}">
     <section-title title="数据概览" />
 
     <view class="overview">
-      <view class="overview-stats">
-        <block wx:for="{{ownerStats}}" wx:key="key">
-          <view class="overview-divider" wx:if="{{index > 0}}"></view>
-          <view class="overview-item">
-            <view class="overview-value">{{item.value}}<text class="overview-unit">{{item.unit}}</text></view>
-            <view class="overview-label">{{item.label}}</view>
-          </view>
-        </block>
+      <!-- 首次加载：不展示任何占位数字 -->
+      <view class="overview-state" wx:if="{{!ownerStatsLoaded && !ownerStatsError}}">
+        正在加载数据概览…
       </view>
-      <view class="overview-note">{{mockNotice}}</view>
+
+      <!-- 首次加载失败：明确错误与重试，不伪装成 0 -->
+      <block wx:elif="{{ownerStatsError && !ownerStatsLoaded}}">
+        <view class="overview-state overview-state-error">{{ownerStatsError}}</view>
+        <view class="inline-retry" bindtap="onRetryOwnerStats">重新加载</view>
+      </block>
+
+      <block wx:else>
+        <view class="overview-stats">
+          <block wx:for="{{ownerStats}}" wx:key="key">
+            <view class="overview-divider" wx:if="{{index > 0}}"></view>
+            <view class="overview-item">
+              <view class="overview-value">{{item.value}}<text class="overview-unit">{{item.unit}}</text></view>
+              <view class="overview-label">{{item.label}}</view>
+            </view>
+          </block>
+        </view>
+
+        <!-- 已有数据时刷新：保留旧数据并明确提示刷新失败 -->
+        <view class="overview-refreshing" wx:if="{{ownerStatsLoading}}">正在刷新统计数据…</view>
+        <view class="overview-warn" wx:if="{{ownerStatsError}}">
+          <text class="overview-warn-text">统计刷新失败，当前展示上次数据</text>
+          <text class="overview-warn-action" bindtap="onRetryOwnerStats">重试</text>
+        </view>
+
+        <view class="overview-note">统计范围：本人创建的活动</view>
+      </block>
     </view>
   </block>
 
-  <!-- ④ 最新活动 / 我的活动 -->
-  <section-title title="{{latestTitle}}" action="查看全部" bind:action="goActivityTab" />
-
-  <view class="loading-text" wx:if="{{listLoading}}">正在加载…</view>
-
-  <block wx:elif="{{latestList.length}}">
-    <activity-card
-      wx:for="{{latestList}}"
-      wx:key="id"
-      activity="{{item}}"
-      bind:select="onActivitySelect"
-    />
+  <section-title title="{{isOwner ? latestTitle : '发现活动'}}" action="查看全部" bind:action="goActivityTab" />
+  <block wx:if="{{!isOwner}}">
+    <view class="feed-tabs">
+      <view data-sort="latest" class="{{feedSort === 'latest' ? 'selected' : ''}}" bindtap="selectFeed">最新</view>
+      <view data-sort="hot" class="{{feedSort === 'hot' ? 'selected' : ''}}" bindtap="selectFeed">热门</view>
+    </view>
+    <scroll-view class="type-strip" scroll-x>
+      <view class="chip {{!activeTypeId ? 'chosen' : ''}}" data-type="0" bindtap="selectFeed">全部</view>
+      <view wx:for="{{types}}" wx:key="id" data-type="{{item.id}}" bindtap="selectFeed"
+        class="chip {{activeTypeId === item.id ? 'chosen' : ''}}">{{item.typeName}}</view>
+      <text wx:if="{{typeError}}" bindtap="loadTypes">重新加载分类</text>
+    </scroll-view>
   </block>
-
-  <empty-state
-    wx:else
-    text="暂时没有可参加的活动"
-    hint="活动发布后会第一时间出现在这里"
-  />
+  <view wx:if="{{latestError}}" class="loading-text" bindtap="loadFeed">{{latestError}} · 点击重试</view>
+  <view wx:elif="{{listLoading && !latestList.length}}" class="loading-text">正在加载…</view>
+  <empty-state wx:elif="{{!latestList.length}}" text="暂无活动" hint="{{activeTypeId ? '换个分类看看' : '活动发布后会出现在这里'}}" />
+  <activity-card wx:for="{{latestList}}" wx:key="id" activity="{{item}}" bind:select="onActivitySelect" />
 
 </view>

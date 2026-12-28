@@ -19,6 +19,9 @@ public interface ScheduleMapper {
 
     ScheduleImport selectImportById(@Param("id") Long id);
 
+    /** 学生最近一次课表导入记录（用于区分“未导入”和“已导入但无课程”） */
+    ScheduleImport selectLatestImportByStudentId(@Param("studentId") Long studentId);
+
     // ---------- 课程 ----------
     int insertCourseBatch(@Param("courses") List<ScheduleCourse> courses);
 

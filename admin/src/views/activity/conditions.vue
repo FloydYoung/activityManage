@@ -1,12 +1,15 @@
 <template>
   <div>
+    <PageHeader
+      title="活动条件配置"
+      description="按专业、年级、班级与技能限制报名范围；不选择任何条件表示不限制，仅草稿状态可配置。"
+      back
+      @back="back"
+    >
+      <el-tag v-if="ready" :type="statusTagType(status)">{{ statusName(status) }}</el-tag>
+    </PageHeader>
+
     <el-card v-loading="loading">
-      <template #header>
-        <div class="header">
-          <span>活动条件配置</span>
-          <el-tag v-if="ready" :type="statusTagType(status)" style="margin-left:12px">{{ statusName(status) }}</el-tag>
-        </div>
-      </template>
 
       <el-alert
         v-if="ready"
@@ -89,12 +92,26 @@
             v-model="form.skillIds"
             multiple
             collapse-tags
+            filterable
             clearable
-            placeholder="不选择表示不限制技能"
+            placeholder="不选择表示不限制技能，可输入名称搜索"
             style="width:100%"
           >
-            <el-option v-for="t in skillTags" :key="t.id" :label="t.tagName" :value="t.id" />
+            <el-option-group
+              v-for="group in groupedSkillTags"
+              :key="group.key"
+              :label="group.label"
+            >
+              <el-option
+                v-for="t in group.options"
+                :key="t.id"
+                :label="t.tagName"
+                :value="t.id"
+                :disabled="t.status === 0 && !form.skillIds.includes(t.id)"
+              />
+            </el-option-group>
           </el-select>
+          <div class="field-hint">技能标签按方向分组，可多选；留空表示不限制。</div>
         </el-form-item>
 
         <el-form-item>
@@ -111,12 +128,12 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getActivityDetail, saveActivityConditions, getConditionOptions } from '@/api/activity'
-import { useUserStore } from '@/stores/user'
 import { ACTIVITY_STATUS, statusName, statusTagType } from '@/constants/activity'
+import PageHeader from '@/components/PageHeader.vue'
+import { groupTags } from '@/constants/tagGroups'
 
 const route = useRoute()
 const router = useRouter()
-const userStore = useUserStore()
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -129,6 +146,8 @@ const majors = ref([])
 const grades = ref([])
 const classes = ref([])
 const skillTags = ref([])
+// 已有技能条件标签明细（用于保留已停用标签；停用标签不允许新增）
+const conditionSkillDetails = ref([])
 // 条件名称（只读展示用，由后端随详情一并返回）
 const conditionNames = ref({ major: [], grade: [], cls: [], skill: [] })
 
@@ -136,10 +155,8 @@ const form = reactive({ majorIds: [], gradeIds: [], classIds: [], skillIds: [] }
 
 const locked = computed(() => status.value !== null && status.value !== ACTIVITY_STATUS.DRAFT)
 
-// 条件编辑仅 ADMIN 与活动负责人可用（后端 saveConditions 同样限定这两个角色）
-const canEdit = computed(
-  () => userStore.roles.includes('ADMIN') || userStore.roles.includes('ACTIVITY_OWNER')
-)
+// 联合承办组织可查看条件，编辑资格由后端结合主办范围及负责人授权判断。
+const canEdit = ref(false)
 
 // 专业 → 年级 → 班级 级联：已选专业/年级为空时展示全部，否则只展示从属的年级/班级
 const filteredGrades = computed(() => {
@@ -150,6 +167,9 @@ const filteredClasses = computed(() => {
   if (form.gradeIds.length === 0) return classes.value
   return classes.value.filter((c) => form.gradeIds.includes(c.gradeId))
 })
+
+// 展示分组只影响下拉结构，提交的仍是原始 tag_id
+const groupedSkillTags = computed(() => groupTags(skillTags.value))
 
 // 清除不再属于已选专业的年级，并级联清除对应班级
 function onMajorChange() {
@@ -176,6 +196,7 @@ async function loadDetail() {
   try {
     const d = await getActivityDetail(route.params.id)
     activityName.value = d.activityName
+    canEdit.value = d.managementAllowed === true
     status.value = d.status
     const c = d.conditions || {}
     // ID 用于编辑回填
@@ -183,6 +204,7 @@ async function loadDetail() {
     form.gradeIds = c.gradeIds || []
     form.classIds = c.classIds || []
     form.skillIds = c.skillIds || []
+    conditionSkillDetails.value = c.skillTagDetails || []
     // 名称用于只读展示
     conditionNames.value = {
       major: c.majorNames || [],
@@ -204,6 +226,21 @@ async function loadOptions() {
   grades.value = options?.grades || []
   classes.value = options?.classes || []
   skillTags.value = options?.skillTags || []
+  mergeExistingDisabledSkillTags()
+}
+
+/**
+ * 已关联的停用技能标签需要继续回显，且允许取消；
+ * 新的停用标签不会出现在可选列表中（后端同样校验）。
+ */
+function mergeExistingDisabledSkillTags() {
+  const optionIds = new Set(skillTags.value.map((t) => t.id))
+  const extras = conditionSkillDetails.value
+    .filter((t) => form.skillIds.includes(t.id) && !optionIds.has(t.id))
+    .map((t) => ({ ...t, tagName: t.status === 0 ? `${t.tagName}（已停用）` : t.tagName }))
+  if (extras.length) {
+    skillTags.value = skillTags.value.concat(extras)
+  }
 }
 
 function joinOr(names) {
@@ -251,5 +288,10 @@ onMounted(async () => {
 }
 .form {
   max-width: 720px;
+}
+.field-hint {
+  margin-top: 4px;
+  color: #909399;
+  font-size: 12px;
 }
 </style>

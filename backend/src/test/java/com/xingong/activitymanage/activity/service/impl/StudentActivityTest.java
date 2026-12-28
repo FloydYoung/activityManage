@@ -81,6 +81,22 @@ class StudentActivityTest {
         return aid;
     }
 
+    /** 指定类型、状态与开始时间的活动（用于热门/即将开始等条件查询） */
+    private long createActivityAt(long creatorId, long typeId, int status, LocalDateTime start) {
+        int s = SEQ.incrementAndGet();
+        String name = "P10条件活动" + s;
+        String startText = start.format(FMT);
+        String endText = start.plusHours(2).format(FMT);
+        jdbcTemplate.update(
+                "INSERT INTO activity(activity_name, type_id, description, location, start_time, end_time, "
+                        + "signup_start_time, signup_end_time, max_participants, status, creator_id) "
+                        + "VALUES(?,?,'测试','慈溪校区',?,?,NULL,?,100,?,?)",
+                name, typeId, startText, endText, startText, status, creatorId);
+        Long aid = jdbcTemplate.queryForObject("SELECT id FROM activity WHERE activity_name=?", Long.class, name);
+        activityIds.add(aid);
+        return aid;
+    }
+
     private long createRegistration(long activityId, long studentId, int status) {
         jdbcTemplate.update("INSERT INTO registration(activity_id, student_id, status) VALUES(?,?,?)",
                 activityId, studentId, status);
@@ -232,6 +248,89 @@ class StudentActivityTest {
         assertEquals(0, vo.getRegistrationStatus());
         assertFalse(vo.getAttendanceStatus());
         assertNull(vo.getCheckTime());
+    }
+
+    @Test
+    void 我的报名包含延期后待确认() {
+        long ownerId = createUser();
+        long studentUserId = createUser();
+        long studentId = createStudent(studentUserId);
+        createRegistration(createActivity(ownerId), studentId, 1);
+        long pendingActivity = createActivity(ownerId);
+        createRegistration(pendingActivity, studentId, 2);
+
+        setAuth(studentUserId, "STUDENT");
+        StudentActivityQuery query = new StudentActivityQuery();
+        query.setStatus(1);
+        query.setIncludePending(true);
+        PageResult<StudentActivityVO> page = studentActivityService.page(query);
+        assertEquals(2, page.getTotal(), "我的报名应同时包含有效与待确认记录");
+
+        StudentActivityQuery strict = new StudentActivityQuery();
+        strict.setStatus(1);
+        assertEquals(1, studentActivityService.page(strict).getTotal(),
+                "未开启 includePending 时仍只返回已报名");
+    }
+
+    @Test
+    void 即将开始只返回已成功报名且未开始的活动并按时间升序() {
+        long ownerId = createUser();
+        long studentUserId = createUser();
+        long studentId = createStudent(studentUserId);
+        long otherUserId = createUser();
+        long otherStudentId = createStudent(otherUserId);
+
+        LocalDateTime now = LocalDateTime.now();
+        long soon = createActivityAt(ownerId, 1, 2, now.plusHours(2));
+        createRegistration(soon, studentId, 1);
+        long later = createActivityAt(ownerId, 1, 2, now.plusDays(3));
+        createRegistration(later, studentId, 1);
+
+        // 以下都不应出现在「即将开始」里
+        long past = createActivityAt(ownerId, 1, 2, now.minusDays(1));
+        createRegistration(past, studentId, 1);
+        long canceled = createActivityAt(ownerId, 1, 5, now.plusDays(1));
+        createRegistration(canceled, studentId, 1);
+        long ended = createActivityAt(ownerId, 1, 4, now.plusDays(1));
+        createRegistration(ended, studentId, 1);
+        long archived = createActivityAt(ownerId, 1, 6, now.plusDays(1));
+        createRegistration(archived, studentId, 1);
+        long pending = createActivityAt(ownerId, 1, 2, now.plusDays(1));
+        createRegistration(pending, studentId, 2);
+        long othersActivity = createActivityAt(ownerId, 1, 2, now.plusDays(1));
+        createRegistration(othersActivity, otherStudentId, 1);
+
+        setAuth(studentUserId, "STUDENT");
+        StudentActivityQuery query = new StudentActivityQuery();
+        query.setStatus(1);
+        query.setUpcoming(true);
+        query.setPageSize(20);
+        PageResult<StudentActivityVO> page = studentActivityService.page(query);
+
+        assertEquals(2, page.getTotal(), "只含本人已成功报名且未开始的活动");
+        assertEquals(soon, page.getRows().get(0).getActivityId(), "最近开始的活动排在前面");
+        assertEquals(later, page.getRows().get(1).getActivityId(), "按开始时间升序");
+        assertEquals("慈溪校区", page.getRows().get(0).getLocation(), "返回活动地点用于首页展示");
+    }
+
+    @Test
+    void 我的报名按活动类型筛选() {
+        long ownerId = createUser();
+        long studentUserId = createUser();
+        long studentId = createStudent(studentUserId);
+        long typeOne = createActivityAt(ownerId, 1, 2, LocalDateTime.now().minusDays(1));
+        createRegistration(typeOne, studentId, 1);
+        long typeTwo = createActivityAt(ownerId, 2, 2, LocalDateTime.now().minusDays(1));
+        createRegistration(typeTwo, studentId, 1);
+
+        setAuth(studentUserId, "STUDENT");
+        StudentActivityQuery query = new StudentActivityQuery();
+        query.setStatus(1);
+        query.setActivityTypeId(1L);
+        PageResult<StudentActivityVO> page = studentActivityService.page(query);
+
+        assertEquals(1, page.getTotal(), "类型筛选在服务端完成，不是只过滤当前页");
+        assertEquals(typeOne, page.getRows().get(0).getActivityId());
     }
 
     @Test

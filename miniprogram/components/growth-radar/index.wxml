@@ -1,0 +1,28 @@
+<view class="radar-wrap">
+  <block wx:if="{{validCount >= 3}}">
+    <canvas type="2d" id="growthRadar" class="radar-canvas"></canvas>
+
+    <view class="radar-legend">
+      <view class="legend-item">
+        <view class="legend-dot legend-personal"></view>
+        <text>个人水平</text>
+      </view>
+      <view class="legend-item" wx:if="{{gradeAvailable}}">
+        <view class="legend-dot legend-grade"></view>
+        <text>年级平均</text>
+      </view>
+    </view>
+
+    <view class="radar-hint" wx:if="{{gradeAvailable}}">
+      灰色虚线为同年级平均；缺失维度不参与连线，不会按 0 分补齐。
+    </view>
+    <view class="radar-hint" wx:else>
+      当前年级有效样本不足，暂无法进行平均水平对比。
+    </view>
+  </block>
+
+  <view class="radar-empty" wx:else>
+    <view class="radar-empty-title">有效维度不足 3 个，暂不绘制雷达图</view>
+    <view class="radar-empty-sub">下方仍会展示各维度的真实数据，不会用 0 分补齐。</view>
+  </view>
+</view>

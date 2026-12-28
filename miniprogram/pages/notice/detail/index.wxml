@@ -1,0 +1,51 @@
+<view class="page">
+
+  <view class="state-text" wx:if="{{loading}}">正在加载公告…</view>
+
+  <!-- 公告不存在（无 ID、缓存与分页查询均找不到） -->
+  <block wx:elif="{{notFound}}">
+    <empty-state text="{{errorMessage || '公告不存在或已失效'}}" hint="请返回通知列表重新进入" />
+    <view class="retry-btn" bindtap="onBack">返回公告列表</view>
+    <view class="retry-btn retry-secondary" wx:if="{{noticeId}}" bindtap="onRetry">重新加载</view>
+  </block>
+
+  <!-- 网络/接口加载失败 -->
+  <block wx:elif="{{errorMessage}}">
+    <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+    <view class="retry-btn retry-secondary" bindtap="onBack">返回公告列表</view>
+  </block>
+
+  <block wx:else>
+    <view class="card notice-detail-card">
+      <view class="notice-detail-head">
+        <text class="tag tag-primary">公告</text>
+        <text class="read-badge {{readStatus === 1 ? 'read-badge-read' : 'read-badge-unread'}}">
+          {{readStatus === 1 ? '已读' : '未读'}}
+        </text>
+      </view>
+
+      <view class="notice-detail-title">{{notice.title}}</view>
+
+      <view class="notice-detail-meta">
+        <text class="meta-line">发布时间：{{notice.timeText || '—'}}</text>
+        <text class="meta-line" wx:if="{{notice.targetText}}">发布对象：{{notice.targetText}}</text>
+      </view>
+
+      <!-- white-space: pre-wrap 保留后端正文中的换行，长文本自动换行 -->
+      <text class="notice-detail-content" user-select="{{true}}">{{notice.content || '暂无正文'}}</text>
+    </view>
+
+    <view class="read-state" wx:if="{{markingRead}}">正在标记已读…</view>
+
+    <view class="read-error" wx:if="{{readError}}">
+      <text class="read-error-text">{{readError}}</text>
+      <text class="read-error-action" bindtap="onRetryMarkRead">重试</text>
+    </view>
+
+    <view class="detail-actions">
+      <button class="btn-ghost btn-block" bindtap="onBack">返回公告列表</button>
+    </view>
+  </block>
+
+</view>

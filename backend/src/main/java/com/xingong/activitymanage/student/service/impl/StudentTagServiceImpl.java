@@ -48,9 +48,9 @@ public class StudentTagServiceImpl implements StudentTagService {
     public void updateMyTags(StudentTagUpdateDTO dto) {
         Long studentId = currentStudentId();
         // 两类标签分别校验类型；任一类不合法则整个事务回滚，不会出现只更新一半的情况
-        List<Long> interestIds = validateAndDedup(dto == null ? null : dto.getInterestTagIds(),
+        List<Long> interestIds = validateAndDedup(studentId, dto == null ? null : dto.getInterestTagIds(),
                 TagType.INTEREST, "兴趣标签");
-        List<Long> skillIds = validateAndDedup(dto == null ? null : dto.getSkillTagIds(),
+        List<Long> skillIds = validateAndDedup(studentId, dto == null ? null : dto.getSkillTagIds(),
                 TagType.SKILL, "技能标签");
 
         replace(studentId, TagType.INTEREST, interestIds);
@@ -83,8 +83,9 @@ public class StudentTagServiceImpl implements StudentTagService {
     /**
      * 校验标签ID并去重：必须全部存在且 tag_type 与所属分组一致。
      * 这样兴趣标签不可能被写进技能关系，反之亦然。
+     * 已关联的停用标签允许保留；新增的标签必须是启用状态。
      */
-    private List<Long> validateAndDedup(List<Long> tagIds, int tagType, String label) {
+    private List<Long> validateAndDedup(Long studentId, List<Long> tagIds, int tagType, String label) {
         if (tagIds == null || tagIds.isEmpty()) {
             return Collections.emptyList();
         }
@@ -99,6 +100,15 @@ public class StudentTagServiceImpl implements StudentTagService {
         List<Long> valid = studentTagMapper.selectValidTagIds(ids, tagType);
         if (valid == null || valid.size() != ids.size()) {
             throw new BusinessException("存在无效的" + label + "（标签不存在或类型不匹配）");
+        }
+        List<Long> existing = studentTagMapper.selectTagIdsByStudentId(studentId, tagType);
+        LinkedHashSet<Long> existingSet = new LinkedHashSet<>(existing == null ? Collections.emptyList() : existing);
+        List<Long> added = ids.stream().filter(id -> !existingSet.contains(id)).toList();
+        if (!added.isEmpty()) {
+            List<Long> enabled = studentTagMapper.selectEnabledTagIds(added, tagType);
+            if (enabled == null || enabled.size() != added.size()) {
+                throw new BusinessException("存在已停用的" + label + "，不能新增选择");
+            }
         }
         // 关系表主键为 (student_id, tag_id)，去重后不可能触发重复写入
         return ids;

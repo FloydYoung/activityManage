@@ -1,18 +1,30 @@
 <view class="page">
 
-  <view class="state-text" wx:if="{{loading}}">正在加载…</view>
+  <view class="state-text" wx:if="{{loading && !base}}">正在加载…</view>
 
-  <block wx:elif="{{errorMessage}}">
+  <block wx:elif="{{errorMessage && !base}}">
     <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
     <view class="retry-btn" bindtap="onRetry">重新加载</view>
   </block>
 
   <block wx:else>
-    <!-- 基础信息 -->
+    <!-- 下拉刷新失败时保留上次资料 -->
+    <view class="refresh-warn" wx:if="{{errorMessage && base}}">
+      <text class="refresh-warn-text">刷新失败，当前展示的是上次加载的数据</text>
+      <text class="refresh-warn-action" bindtap="onRetry">重试</text>
+    </view>
+
     <view class="card">
       <view class="prof-name">{{base.studentName || '—'}}</view>
       <view class="prof-no" wx:if="{{base.studentNo}}">学号 {{base.studentNo}}</view>
-      <view class="divider"></view>
+    </view>
+
+    <view class="card">
+      <view class="card-heading">学籍信息</view>
+      <view class="kv">
+        <text class="kv-label">学院</text>
+        <text class="kv-value">{{base.collegeName}}</text>
+      </view>
       <view class="kv">
         <text class="kv-label">专业</text>
         <text class="kv-value">{{base.majorName}}</text>
@@ -27,69 +39,7 @@
       </view>
     </view>
 
-    <!-- 参与统计（全部为后端返回值） -->
-    <view class="card">
-      <view class="card-heading">参与统计</view>
-      <view class="stat-grid">
-        <view class="stat-item" wx:for="{{stats}}" wx:key="key">
-          <view class="stat-value">{{item.value}}<text class="stat-unit">{{item.unit}}</text></view>
-          <view class="stat-label">{{item.label}}</view>
-        </view>
-      </view>
-      <view class="divider"></view>
-      <view class="kv">
-        <text class="kv-label">平均评分</text>
-        <text class="kv-value">{{averageRatingText}}</text>
-      </view>
-      <view class="kv">
-        <text class="kv-label">课表状态</text>
-        <text class="kv-value">{{hasSchedule ? '已导入课表' : '尚未导入课表'}}</text>
-      </view>
-      <view class="prof-action" wx:if="{{!hasSchedule}}" bindtap="goSchedule">去导入课表</view>
-    </view>
-
-    <!-- 活动类型分布 -->
-    <view class="card">
-      <view class="card-heading">活动类型分布</view>
-      <block wx:if="{{hasTypeData}}">
-        <view class="dist-row" wx:for="{{typeDistribution}}" wx:key="typeId">
-          <view class="dist-head">
-            <text class="dist-name">{{item.typeName}}</text>
-            <text class="dist-count">{{item.count}} 个</text>
-          </view>
-          <view class="dist-track">
-            <view class="dist-bar" style="width:{{item.percent}}%"></view>
-          </view>
-        </view>
-        <view class="prof-note">统计口径为已结束活动的参与情况</view>
-      </block>
-      <view class="prof-empty" wx:else>暂无已结束的活动，暂时无法生成类型分布</view>
-    </view>
-
-    <!-- 兴趣标签 -->
-    <view class="card">
-      <view class="card-heading">兴趣标签</view>
-      <view class="tag-list" wx:if="{{interestTags.length}}">
-        <view class="chip" wx:for="{{interestTags}}" wx:key="id">{{item.tagName}}</view>
-      </view>
-      <view class="prof-empty" wx:else>还没有设置兴趣标签</view>
-    </view>
-
-    <!-- 技能标签 -->
-    <view class="card">
-      <view class="card-heading">技能标签</view>
-      <view class="tag-list" wx:if="{{skillTags.length}}">
-        <view class="chip" wx:for="{{skillTags}}" wx:key="id">{{item.tagName}}</view>
-      </view>
-      <view class="prof-empty" wx:else>还没有设置技能标签</view>
-    </view>
-
-    <view class="prof-actions">
-      <view class="prof-btn" bindtap="goTag">设置标签</view>
-      <view class="prof-btn" bindtap="goActivities">浏览活动</view>
-    </view>
-
-    <view class="prof-note prof-note-center">画像由系统根据你的报名、签到与评价记录实时生成</view>
+    <view class="prof-note">资料来自学籍信息，如有错误请联系管理员</view>
   </block>
 
 </view>

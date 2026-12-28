@@ -1,3 +1,30 @@
+/* ---------- 活动类型筛选 ---------- */
+.type-bar {
+  width: 100%;
+  white-space: nowrap;
+  margin-bottom: var(--space-md);
+}
+
+.type-chip {
+  display: inline-block;
+  padding: 0 var(--space-md);
+  height: 60rpx;
+  line-height: 60rpx;
+  margin-right: var(--space-sm);
+  border-radius: var(--radius-pill);
+  border: 2rpx solid var(--color-border);
+  background-color: var(--color-card);
+  color: var(--color-text-sub);
+  font-size: var(--fs-caption);
+}
+
+.type-chip-active {
+  border-color: var(--color-primary-border);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
 .state-text {
   padding: var(--space-2xl) 0;
   text-align: center;
@@ -90,4 +117,10 @@
   text-align: center;
   font-size: var(--fs-caption);
   color: var(--color-text-muted);
+}
+
+.footer-retry {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-md);
+  color: var(--color-primary);
 }

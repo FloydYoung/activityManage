@@ -22,7 +22,7 @@ public interface AuthService {
      * （同一套 JWT、同一套 Redis LoginUser、同一套角色来源），不产生第二套登录态。</p>
      *
      * @param user      已通过身份校验的用户
-     * @param roleCodes 该用户的角色编码（来自 sys_user_role）
+     * @param roleCodes 该用户的角色编码（来自 global_builtin_assignment）
      * @return 签发给客户端的 token
      */
     String issueToken(SysUser user, List<String> roleCodes);
@@ -41,4 +41,25 @@ public interface AuthService {
      * 获取当前登录用户信息
      */
     UserInfoVO getInfo();
+
+    UserInfoVO switchWorkspace(String workspace);
+    UserInfoVO switchOrganization(Long organizationId);
+
+    /** 指定用户是否必须先修改初始/重置密码 */
+    boolean isPasswordChangeRequired(Long userId);
+
+    /** 通过 token 判断该登录用户是否必须先修改密码 */
+    boolean isPasswordChangeRequired(String token);
+
+    /** 标记用户下次登录必须修改密码（导入/管理员重置时使用） */
+    void markPasswordChangeRequired(Long userId);
+
+    /** 清除强制修改密码标记 */
+    void clearPasswordChangeRequired(Long userId);
+
+    /**
+     * 当前登录用户修改密码，成功返回新的 token。
+     * 修改后清除强制改密标记，并使旧登录态失效。
+     */
+    String changePassword(String oldPassword, String newPassword);
 }

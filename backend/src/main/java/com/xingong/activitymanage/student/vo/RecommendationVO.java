@@ -23,6 +23,15 @@ public class RecommendationVO {
     /** 推荐得分：各项匹配得分之和，仅用于排序，前端不展示权重细节 */
     private int score;
 
+    /** 兴趣标签 Jaccard 匹配度，0～100；任意一侧无标签时为 0 */
+    private int interestMatchScore;
+
+    /** 匹配成功的学生兴趣标签名称（去重，按学生标签顺序） */
+    private List<String> matchedInterestTags = new java.util.ArrayList<>();
+
+    /** 简短可解释的兴趣匹配理由；无匹配时为 null */
+    private String interestMatchReason;
+
     /** 推荐理由（可读文案） */
     private List<String> reasons;
 
@@ -88,6 +97,30 @@ public class RecommendationVO {
 
     public void setScore(int score) {
         this.score = score;
+    }
+
+    public int getInterestMatchScore() {
+        return interestMatchScore;
+    }
+
+    public void setInterestMatchScore(int interestMatchScore) {
+        this.interestMatchScore = interestMatchScore;
+    }
+
+    public List<String> getMatchedInterestTags() {
+        return matchedInterestTags;
+    }
+
+    public void setMatchedInterestTags(List<String> matchedInterestTags) {
+        this.matchedInterestTags = matchedInterestTags;
+    }
+
+    public String getInterestMatchReason() {
+        return interestMatchReason;
+    }
+
+    public void setInterestMatchReason(String interestMatchReason) {
+        this.interestMatchReason = interestMatchReason;
     }
 
     public List<String> getReasons() {

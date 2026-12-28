@@ -33,4 +33,10 @@ public interface RecommendationMapper {
 
     /** 候选活动的技能条件集合 */
     List<ActivityConditionRefVO> selectSkillConditionRefs(@Param("activityIds") List<Long> activityIds);
+
+    /**
+     * 候选活动的有效兴趣标签集合（activity_id → tag_id）。
+     * 只包含 tag_type=1、审核通过且启用的公共兴趣标签，不混入技能条件。
+     */
+    List<ActivityConditionRefVO> selectInterestTagRefs(@Param("activityIds") List<Long> activityIds);
 }

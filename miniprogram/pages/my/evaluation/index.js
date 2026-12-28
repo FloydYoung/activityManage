@@ -25,7 +25,9 @@ const RATING_LABELS = {
   5: '非常满意'
 }
 
-Page({
+const pageGuard = require('../../../utils/page-guard')
+
+Page(pageGuard({
   data: {
     activityId: null,
     activityName: '',
@@ -55,6 +57,16 @@ Page({
       return
     }
     this.setData({ activityId: id })
+    this.loadDetail()
+    this.loadMyEvaluation()
+  },
+
+  /** 网络/业务错误后重试；活动 ID 无效时只能返回上一页 */
+  onRetry() {
+    if (!this.data.activityId) {
+      wx.navigateBack()
+      return
+    }
     this.loadDetail()
     this.loadMyEvaluation()
   },
@@ -104,6 +116,7 @@ Page({
   },
 
   onSubmit() {
+    if (this.data.evaluation && this.data.evaluation.restriction) return
     if (this.data.submitting) {
       return
     }
@@ -112,11 +125,12 @@ Page({
       return
     }
     const that = this
+    const content = (this.data.content || '').trim()
     this.setData({ submitting: true })
 
     evaluationApi.create(this.data.activityId, {
       rating: this.data.rating,
-      content: this.data.content
+      content: content
     }).then(function () {
       wx.showToast({ title: '评价成功', icon: 'success' })
       // 提交后以后端返回为准，重新拉取本人评价
@@ -131,4 +145,4 @@ Page({
   onActivityTap() {
     wx.navigateTo({ url: '/pages/activity/detail/index?id=' + this.data.activityId })
   }
-})
+}))

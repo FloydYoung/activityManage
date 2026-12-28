@@ -15,6 +15,15 @@ package com.xingong.activitymanage.system.wechat;
 public interface WxCodeResolver {
 
     /**
+     * 开发环境 openid 前缀。
+     *
+     * <p>该前缀标记的 openid 由一次性 code 推导而来，<b>不能代表稳定的微信身份</b>：
+     * 每次 {@code wx.login()} 都会得到不同的值。绑定校验依赖这个前缀识别
+     * 「开发期遗留绑定」，在用户用用户名密码完成账号归属验证后原地替换为真实 openid。</p>
+     */
+    String DEV_OPENID_PREFIX = "dev:";
+
+    /**
      * 将微信登录 code 解析为 openid
      *
      * @param code 小程序 wx.login() 返回的 code

@@ -2,6 +2,7 @@ package com.xingong.activitymanage.system.service;
 
 import com.xingong.activitymanage.system.dto.MajorDTO;
 import com.xingong.activitymanage.system.vo.MajorVO;
+import com.xingong.activitymanage.system.dto.MajorQuery;
 
 import java.util.List;
 
@@ -10,7 +11,7 @@ import java.util.List;
  */
 public interface MajorService {
 
-    List<MajorVO> list();
+    List<MajorVO> list(MajorQuery query);
 
     MajorVO getById(Long id);
 

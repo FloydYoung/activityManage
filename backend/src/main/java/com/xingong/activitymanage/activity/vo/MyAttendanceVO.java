@@ -6,6 +6,10 @@ import java.time.LocalDateTime;
  * 本人签到状态响应对象（当前登录学生针对某活动的签到状态）
  */
 public class MyAttendanceVO {
+    public java.time.LocalDateTime checkoutTime;
+    public String participation="未签到";
+    public boolean completed;
+    public boolean needsCheckout;
 
     private Long activityId;
     private LocalDateTime checkTime;

@@ -1,17 +1,21 @@
 /**
- * 活动报名接口（全部为后端现有接口，学生身份一律取自 JWT）
+ * 活动报名接口（全部为后端现有接口）
  *
- * 后端契约（实读 RegistrationController / RegistrationServiceImpl）：
+ * 学生端契约（实读 RegistrationController / RegistrationServiceImpl）：
  *   POST   /api/activity/{id}/registration           报名（无请求体，不接收 studentId）
  *   DELETE /api/activity/{id}/registration           取消报名（无请求体）
  *   GET    /api/activity/{id}/registration/my        本人报名状态
  *   GET    /api/activity/{id}/registration/conflict  报名前时间冲突预检
  *
- * 全部为 STUDENT 专属；负责人/管理员调用会得到 403。
+ * 负责人报名管理契约（ADMIN / 当前活动负责人）：
+ *   GET    /api/activity/{id}/registration/page      报名名单分页（keyword/status/attendanceStatus）
+ *   GET    /api/activity/{id}/registration/stats     报名状态统计
+ *   PUT    /api/activity/{id}/registration/{rid}/cancel          有效报名 → 已取消（原因必填）
+ *   POST   /api/activity/{id}/registration/{rid}/confirm
+ *   PUT    /api/activity/{id}/registration/{rid}/pending-cancel
  *
- * 报名是否成功、为什么失败（资格不符 / 报名时间已过 / 人数已满 / 课程冲突 /
- * 已报名 / 活动状态不允许）一律由后端判定，前端只负责原样展示后端的 message，
- * 不在前端复制任何一条报名规则。
+ * 所有成功/失败、状态流转、资格/容量/时间冲突规则均由后端判定；
+ * 小程序只负责调用接口、展示后端 message，不在前端复刻业务规则。
  */
 
 const request = require('../utils/request')
@@ -27,6 +31,14 @@ function register(activityId) {
 /** 取消报名。是否允许取消同样由后端判定，前端不自定义取消规则。 */
 function cancel(activityId) {
   return request.del('/api/activity/' + activityId + '/registration', {})
+}
+
+/**
+ * 活动延期后确认继续参加（status 2 → 1）。
+ * 人数上限、活动状态、重复报名、资格与冲突均由后端重新校验，前端不复刻规则。
+ */
+function confirm(activityId) {
+  return request.post('/api/activity/' + activityId + '/registration/confirm', {})
 }
 
 /**
@@ -48,4 +60,59 @@ function conflict(activityId) {
   return request.get('/api/activity/' + activityId + '/registration/conflict', {}, { showError: false })
 }
 
-module.exports = { register, cancel, my, conflict }
+// ==================== 活动负责人报名管理 ====================
+
+/**
+ * 报名名单分页（仅当前负责人自己的活动；越权由后端拒绝）
+ * @param {Number} activityId
+ * @param {Object} params { pageNum, pageSize, keyword, status, attendanceStatus }
+ * @returns PageResult<RegistrationVO>
+ */
+function pageRegistrations(activityId, params) {
+  return request.get('/api/activity/' + activityId + '/registration/page', params || {}, { showError: false })
+}
+
+/** 报名状态统计（有效报名 / 待确认 / 已取消） */
+function stats(activityId) {
+  return request.get('/api/activity/' + activityId + '/registration/stats', {}, { showError: false })
+}
+
+/** 负责人代取消有效报名（status=1 → 0），原因必填（后端限制 500 字） */
+function cancelByManager(activityId, registrationId, reason) {
+  return request.put(
+    '/api/activity/' + activityId + '/registration/' + registrationId + '/cancel',
+    { reason: reason },
+    { showError: false }
+  )
+}
+
+/** 负责人代确认待确认报名（status=2 → 1），后端重新校验资格/容量/冲突 */
+function confirmPending(activityId, registrationId) {
+  return request.post(
+    '/api/activity/' + activityId + '/registration/' + registrationId + '/confirm',
+    {},
+    { showError: false }
+  )
+}
+
+/** 负责人代取消待确认报名（status=2 → 0），原因必填（后端限制 500 字） */
+function cancelPending(activityId, registrationId, reason) {
+  return request.put(
+    '/api/activity/' + activityId + '/registration/' + registrationId + '/pending-cancel',
+    { reason: reason },
+    { showError: false }
+  )
+}
+
+module.exports = {
+  register,
+  cancel,
+  confirm,
+  my,
+  conflict,
+  pageRegistrations,
+  stats,
+  cancelByManager,
+  confirmPending,
+  cancelPending
+}

@@ -21,6 +21,16 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
+    public List<java.util.Map<String,Object>> catalog(boolean organization) {
+        return organization ? sysRoleMapper.organizationCatalog() : sysRoleMapper.systemCatalog();
+    }
+
+    @Override
+    public List<java.util.Map<String,Object>> history(Long userId) {
+        return sysRoleMapper.history(userId);
+    }
+
+    @Override
     public List<RoleVO> listAll() {
         return sysRoleMapper.selectAll().stream().map(role -> {
             RoleVO vo = new RoleVO();

@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.system.mapper.RoleAssignmentMapper">
+  <!-- 作用域和 base_id 同时匹配。授权表 role_id 指向目录，历史和旧 API 沿用 base_id。 -->
+  <sql id="links">
+    SELECT g.id, d.id directoryId, d.base_id baseId, d.scope, 'CUSTOM' source,
+           g.user_id userId,g.organization_id organizationId,g.data_scope dataScope,
+           g.starts_at startsAt,g.ends_at endsAt,g.enabled,g.grant_status status,
+           g.operator_id operatorId,g.created_at createdAt,g.updated_at updatedAt,
+           g.remark,g.version,g.revoked_at revokedAt
+    FROM custom_role_status g JOIN role_directory d ON d.id=g.directory_id
+    UNION ALL
+    SELECT NULL,d.id,d.base_id,'GLOBAL','BUILT_IN',g.user_id,NULL,
+           IF(r.role_code='ADMIN','GLOBAL','SELF'),h.created,NULL,1,
+           IF(u.status=1,'ACTIVE','DISABLED'),h.operator_id,h.created,h.created,
+           h.snapshot->>'$.remark',NULL,NULL
+    FROM global_builtin_assignment g JOIN sys_user u ON u.id=g.user_id JOIN builtin_global_role r ON r.id=g.role_id
+    JOIN role_directory d ON d.scope='GLOBAL' AND d.id=g.role_id
+    LEFT JOIN role_assignment_history h ON h.id=(SELECT MAX(x.id) FROM role_assignment_history x
+        WHERE x.kind='GLOBAL' AND x.user_id=g.user_id AND x.new_role=d.base_id AND x.operation='GRANT')
+    UNION ALL
+    SELECT g.id,d.id,d.base_id,'ORGANIZATION','BUILT_IN',g.user_id,g.organization_id,
+           CASE WHEN r.role_code='ACTIVITY_OWNER' THEN 'SELF'
+                WHEN r.role_code='ADMIN' AND o.org_type IN ('SCHOOL','COLLEGE') THEN 'ORGANIZATION_AND_DESCENDANTS'
+                WHEN r.role_code='ADMIN' THEN 'CURRENT_ORGANIZATION' END,
+           g.create_time,g.expires_at,g.status,
+           CASE WHEN g.expires_at &lt;= NOW() THEN 'EXPIRED'
+                WHEN g.status!=1 OR u.status!=1 OR o.status!=1 OR m.id IS NULL THEN 'DISABLED'
+                WHEN g.expires_at &lt;= DATE_ADD(NOW(), INTERVAL 7 DAY) THEN 'EXPIRING' ELSE 'ACTIVE' END,
+           h.operator_id,g.create_time,g.update_time,h.snapshot->>'$.remark',NULL,NULL
+    FROM org_builtin_assignment g JOIN sys_user u ON u.id=g.user_id JOIN builtin_org_role r ON r.id=g.role_id
+    JOIN organization o ON o.id=g.organization_id
+    LEFT JOIN sys_user_organization m ON m.user_id=u.id AND m.organization_id=o.id AND m.status=1
+    LEFT JOIN role_directory d ON d.scope='ORGANIZATION' AND d.id=g.role_id
+    LEFT JOIN role_assignment_history h ON h.id=(SELECT MAX(x.id) FROM role_assignment_history x
+        WHERE x.kind='ORG' AND x.user_id=u.id AND x.organization_id=o.id AND x.new_role=d.base_id)
+    UNION ALL
+    SELECT NULL,d.id,h.old_role,'ORGANIZATION','BUILT_IN',h.user_id,h.organization_id,NULL,NULL,h.old_expires_at,
+           0,'REVOKED',h.operator_id,NULL,h.created,h.snapshot->>'$.remark',NULL,h.created
+    FROM role_assignment_history h LEFT JOIN role_directory d ON d.scope='ORGANIZATION' AND d.base_id=h.old_role
+    WHERE h.kind='ORG' AND h.new_role IS NULL AND h.old_role IS NOT NULL
+    UNION ALL
+    SELECT NULL,d.id,h.old_role,'GLOBAL','BUILT_IN',h.user_id,NULL,NULL,NULL,NULL,0,'REVOKED',
+           h.operator_id,NULL,h.created,h.snapshot->>'$.remark',NULL,h.created
+    FROM role_assignment_history h JOIN role_directory d ON d.scope='GLOBAL' AND d.base_id=h.old_role
+    WHERE h.kind='GLOBAL' AND h.operation='REVOKE'
+  </sql>
+
+  <sql id="members">
+    LEFT JOIN (SELECT m.user_id,GROUP_CONCAT(o.org_name ORDER BY m.is_primary DESC,o.id SEPARATOR '、') organizations,
+               MAX(IF(m.is_primary=1,o.org_name,NULL)) primaryName
+               FROM sys_user_organization m JOIN organization o ON o.id=m.organization_id AND o.status=1
+               WHERE m.status=1 GROUP BY m.user_id) memberInfo ON memberInfo.user_id=u.id
+  </sql>
+  <sql id="personFilters">
+    <if test="q.userId!=null"> AND u.id=#{q.userId}</if>
+    <if test="q.keyword!=null and q.keyword!=''">
+      AND (u.username LIKE CONCAT('%',#{q.keyword},'%') OR u.real_name LIKE CONCAT('%',#{q.keyword},'%'))
+    </if>
+    <if test="q.username!=null and q.username!=''"> AND u.username LIKE CONCAT('%',#{q.username},'%')</if>
+    <if test="q.realName!=null and q.realName!=''"> AND u.real_name LIKE CONCAT('%',#{q.realName},'%')</if>
+    <if test="q.accountStatus!=null"> AND u.status=#{q.accountStatus}</if>
+  </sql>
+  <sql id="userList">
+    SELECT u.id userId,u.username,u.real_name realName,u.status accountStatus,memberInfo.organizations,
+           memberInfo.primaryName,roles.builtinNames,roles.customNames,
+           IFNULL(roles.effectiveCount,0) effectiveCount,roles.lastGranted
+    FROM sys_user u <include refid="members"/>
+    LEFT JOIN (
+      SELECT a.userId,COUNT(DISTINCT IF(a.status IN ('ACTIVE','EXPIRING'),a.directoryId,NULL)) effectiveCount,
+        GROUP_CONCAT(IF(a.status IN ('ACTIVE','EXPIRING') AND a.source='BUILT_IN',d.name,NULL) ORDER BY d.id SEPARATOR '、') builtinNames,
+        GROUP_CONCAT(IF(a.status IN ('ACTIVE','EXPIRING') AND a.source='CUSTOM',d.name,NULL) ORDER BY d.id SEPARATOR '、') customNames,
+        MAX(a.createdAt) lastGranted
+        <if test="q.directoryId!=null">,MAX(a.directoryId=#{q.directoryId} AND a.status IN ('ACTIVE','EXPIRING')) matched</if>
+      FROM (<include refid="links"/>) a JOIN role_directory d ON d.id=a.directoryId
+      WHERE a.scope='GLOBAL' GROUP BY a.userId
+    ) roles ON roles.userId=u.id
+    WHERE 1=1 <include refid="personFilters"/>
+    <if test="q.directoryId!=null"> AND roles.matched=1</if>
+    <if test="q.hasCustom!=null"> AND (roles.customNames IS NOT NULL)=#{q.hasCustom}</if>
+    <if test="q.organizationId!=null">
+      AND EXISTS(SELECT 1 FROM sys_user_organization m JOIN organization o ON o.id=m.organization_id
+                 WHERE m.user_id=u.id AND m.status=1 AND o.status=1 AND o.id=#{q.organizationId})
+    </if>
+    <if test="q.eligible==true">
+      AND u.id!=#{actor} AND u.status=1 AND NOT EXISTS(SELECT 1 FROM student s WHERE s.user_id=u.id)
+      AND NOT EXISTS(SELECT 1 FROM global_builtin_assignment g JOIN builtin_global_role r ON r.id=g.role_id
+                    WHERE g.user_id=u.id AND r.role_code='STUDENT')
+    </if>
+  </sql>
+  <sql id="commonFilters">
+    <if test="q.directoryId!=null"> AND a.directoryId=#{q.directoryId}</if>
+    <if test="q.baseId!=null"> AND a.baseId=#{q.baseId}</if>
+    <if test="q.scope!=null and q.scope!=''"> AND a.scope=#{q.scope}</if>
+    <if test="q.source!=null and q.source!=''"> AND a.source=#{q.source}</if>
+    <if test="q.organizationId!=null"> AND a.organizationId=#{q.organizationId}</if>
+  </sql>
+  <sql id="assignmentList">
+    SELECT a.*,u.username,u.real_name realName,u.status accountStatus,memberInfo.organizations,memberInfo.primaryName,
+      d.name roleName,
+      d.code roleCode,
+      IFNULL(d.enabled,1) roleEnabled,d.max_data_scope maxDataScope,
+      o.org_name orgName,o.org_type orgType,m.is_primary isPrimary,IFNULL(NULLIF(op.real_name,''),op.username) actor
+    FROM (<include refid="links"/>) a JOIN sys_user u ON u.id=a.userId
+    LEFT JOIN role_directory d ON d.id=a.directoryId 
+    LEFT JOIN organization o ON o.id=a.organizationId
+    LEFT JOIN sys_user_organization m ON m.user_id=a.userId AND m.organization_id=a.organizationId
+    LEFT JOIN sys_user op ON op.id=a.operatorId
+    <include refid="members"/>
+    WHERE 1=1 <include refid="commonFilters"/> <include refid="personFilters"/>
+    <if test="q.assignmentId!=null"> AND a.source='CUSTOM' AND a.id=#{q.assignmentId}</if>
+    <choose>
+      <when test="q.status=='ACTIVE'"> AND a.status IN ('ACTIVE','EXPIRING')</when>
+      <when test="q.status!=null and q.status!=''"> AND a.status=#{q.status}</when>
+    </choose>
+  </sql>
+  <sql id="historyList">
+    SELECT a.* FROM (
+      SELECT h.id,h.assignment_id assignmentId,h.user_id userId,h.organization_id organizationId,
+        h.operator_id operatorId,h.directory_id directoryId,COALESCE(h.new_role,h.old_role) baseId,
+        IF(h.organization_id IS NULL,'GLOBAL','ORGANIZATION') scope,
+        IF(h.kind IN ('GLOBAL','ORG'),'BUILT_IN','CUSTOM') source,
+        h.role_name roleName,COALESCE(h.role_code,d.code) roleCode,
+        h.action_type operation,h.operation originalOperation,h.remark,h.created createdAt,
+        COALESCE(h.snapshot->>'$.username',u.username) username,
+        COALESCE(NULLIF(h.snapshot->>'$.realName','null'),u.real_name) realName,
+        COALESCE(h.snapshot->>'$.actor',NULLIF(op.real_name,''),op.username) actor,
+        COALESCE(h.snapshot->>'$.operatorAccount',op.username) actorAccount,
+        COALESCE(NULLIF(h.snapshot->>'$.orgName','null'),o.org_name) orgName,
+        CASE WHEN h.old_role IS NULL THEN CAST(h.before_data AS CHAR)
+             ELSE JSON_OBJECT('roleId',h.old_role,'status',h.old_status,'endsAt',h.old_expires_at,
+               'roleName',COALESCE(h.snapshot->>'$.oldName',h.role_name)) END beforeData,
+        CASE WHEN h.new_role IS NULL THEN CAST(h.after_data AS CHAR)
+             ELSE JSON_OBJECT('roleId',h.new_role,'status',h.new_status,'endsAt',h.new_expires_at,
+               'roleName',h.role_name) END afterData
+      FROM role_assignment_history h
+      LEFT JOIN role_directory d ON d.id=h.directory_id
+      LEFT JOIN sys_user u ON u.id=h.user_id
+      LEFT JOIN sys_user op ON op.id=h.operator_id
+      LEFT JOIN organization o ON o.id=h.organization_id
+    ) a WHERE 1=1 <include refid="commonFilters"/>
+    <if test="q.historyId!=null"> AND a.id=#{q.historyId}</if>
+    <if test="q.userId!=null"> AND a.userId=#{q.userId}</if>
+    <if test="q.assignmentId!=null"> AND a.assignmentId=#{q.assignmentId}</if>
+    <if test="q.operation!=null and q.operation!=''"> AND a.operation=#{q.operation}</if>
+    <if test="q.fromDate!=null and q.fromDate!=''"> AND a.createdAt >= #{q.fromDate}</if>
+    <if test="q.toDate!=null and q.toDate!=''"> AND a.createdAt &lt; DATE_ADD(#{q.toDate},INTERVAL 1 DAY)</if>
+    <if test="q.keyword!=null and q.keyword!=''">
+      AND CONCAT_WS(' ',a.username,a.realName,a.roleName,a.roleCode,a.orgName) LIKE CONCAT('%',#{q.keyword},'%')
+    </if>
+    <if test="q.operator!=null and q.operator!=''">
+      AND CONCAT_WS(' ',a.actor,a.actorAccount) LIKE CONCAT('%',#{q.operator},'%')
+    </if>
+  </sql>
+
+  <sql id="resultSet">
+    <choose>
+      <when test="kind=='USERS'"><include refid="userList"/></when>
+      <when test="kind=='HISTORY'"><include refid="historyList"/></when>
+      <otherwise><include refid="assignmentList"/></otherwise>
+    </choose>
+  </sql>
+  <select id="count" resultType="long">
+    SELECT COUNT(*) FROM (<include refid="resultSet"/>) pageCount
+  </select>
+  <select id="rows" resultType="map">
+    <include refid="resultSet"/>
+    <choose>
+      <when test="kind=='USERS'">ORDER BY u.id DESC</when>
+      <when test="kind=='HISTORY'">ORDER BY a.createdAt DESC,a.id DESC,a.scope,a.source</when>
+      <otherwise>ORDER BY a.updatedAt DESC,a.userId,a.scope,a.source,a.directoryId,a.organizationId,a.id DESC</otherwise>
+    </choose>
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="impact" resultType="map">
+    SELECT COUNT(DISTINCT IF(status IN ('ACTIVE','EXPIRING'),userId,NULL)) users,
+      COUNT(DISTINCT IF(status IN ('ACTIVE','EXPIRING'),organizationId,NULL)) organizations,
+      COUNT(IF(status IN ('ACTIVE','EXPIRING'),1,NULL)) grantsCount,
+      COUNT(DISTINCT userId) linkedUsers,COUNT(DISTINCT organizationId) linkedOrganizations,
+      COUNT(IF(status='PENDING',1,NULL)) pendingCount,
+      COUNT(IF(endsAt IS NULL OR endsAt>NOW(),1,NULL)) blockingCount
+    FROM (<include refid="links"/>) a WHERE directoryId=#{directoryId} AND status!='REVOKED'
+  </select>
+  <!-- 授权关系查询，结果不在本阶段转为权限或工作空间。 -->
+  <select id="effectiveCustom" resultType="map">
+    SELECT g.id,g.directory_id directoryId,d.scope,d.name roleName,g.organization_id organizationId,
+           g.data_scope dataScope,g.starts_at startsAt,g.ends_at endsAt,g.grant_status status
+    FROM custom_role_status g JOIN role_directory d ON g.directory_id=d.id
+    WHERE g.user_id=#{userId} AND g.grant_status IN ('ACTIVE','EXPIRING')
+      AND (g.organization_id IS NULL OR g.organization_id=#{organizationId})
+    ORDER BY g.id
+  </select>
+</mapper>

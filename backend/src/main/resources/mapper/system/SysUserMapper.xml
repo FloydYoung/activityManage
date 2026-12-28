@@ -4,15 +4,19 @@
 <mapper namespace="com.xingong.activitymanage.system.mapper.SysUserMapper">
 
     <select id="selectByUsername" resultType="com.xingong.activitymanage.system.entity.SysUser">
-        SELECT id, username, password, real_name, phone, email, status
+        SELECT id, username, password, real_name, phone, email, status, must_change_password
         FROM sys_user
         WHERE username = #{username}
     </select>
 
     <select id="selectById" resultType="com.xingong.activitymanage.system.entity.SysUser">
-        SELECT id, username, password, real_name, phone, email, status
+        SELECT id, username, password, real_name, phone, email, status, must_change_password
         FROM sys_user
         WHERE id = #{id}
+    </select>
+
+    <select id="selectMustChangePassword" resultType="java.lang.Integer">
+        SELECT must_change_password FROM sys_user WHERE id = #{id}
     </select>
 
     <sql id="userWhere">
@@ -27,7 +31,7 @@
                 AND u.status = #{status}
             </if>
             <if test="roleId != null">
-                AND EXISTS (SELECT 1 FROM sys_user_role ur WHERE ur.user_id = u.id AND ur.role_id = #{roleId})
+                AND EXISTS (SELECT 1 FROM global_builtin_assignment ur WHERE ur.user_id = u.id AND ur.role_id = (SELECT id FROM builtin_global_role WHERE base_id=#{roleId}))
             </if>
         </where>
     </sql>
@@ -84,10 +88,20 @@
         UPDATE sys_user SET password = #{password} WHERE id = #{id}
     </update>
 
+    <update id="updateMustChangePassword">
+        UPDATE sys_user SET must_change_password = #{value} WHERE id = #{id}
+    </update>
+
     <update id="updateStatus">
         UPDATE sys_user SET status = #{status} WHERE id = #{id}
     </update>
 
+    <select id="lockForRoleChange" resultType="long">
+        SELECT id FROM sys_user WHERE id = #{id} FOR UPDATE
+    </select>
+    <select id="hasOrganizationMemberships" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM sys_user_organization WHERE user_id = #{id})
+    </select>
     <delete id="deleteById">
         DELETE FROM sys_user WHERE id = #{id}
     </delete>

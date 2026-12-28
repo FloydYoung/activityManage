@@ -8,7 +8,10 @@ package com.xingong.activitymanage.student.constant;
  */
 public final class RecommendationScore {
 
-    /** 兴趣标签匹配：学生兴趣标签与活动类型名或活动名称/简介命中 */
+    /**
+     * 兴趣标签匹配上限分值：按学生兴趣标签与活动兴趣标签的 Jaccard 匹配度折算，
+     * 100% 匹配贡献 40 分，50% 贡献 20 分。无任一交集时为 0。
+     */
     public static final int INTEREST_MATCH_SCORE = 40;
 
     /** 技能匹配：学生技能标签与活动配置的技能条件存在交集 */

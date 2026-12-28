@@ -13,7 +13,7 @@
 
 const ENVS = {
   dev: {
-    baseUrl: 'http://127.0.0.1:8081',
+    baseUrl: require('./dev-address'),
     name: '开发环境'
   },
   prod: {

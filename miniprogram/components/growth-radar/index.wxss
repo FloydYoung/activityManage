@@ -1,0 +1,70 @@
+.radar-wrap {
+  width: 100%;
+  overflow: hidden;
+}
+
+.radar-canvas {
+  display: block;
+  width: 100%;
+  height: 520rpx;
+}
+
+.radar-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding-top: var(--space-xs);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  margin: 0 var(--space-md);
+  font-size: var(--fs-caption);
+  color: var(--color-text-sub);
+}
+
+.legend-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  margin-right: var(--space-xs);
+}
+
+.legend-personal {
+  background-color: var(--color-growth, #1f7a5a);
+}
+
+.legend-grade {
+  background-color: #9aa1ac;
+}
+
+.radar-hint {
+  margin-top: var(--space-xs);
+  text-align: center;
+  font-size: var(--fs-tag);
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+.radar-empty {
+  margin-top: var(--space-sm);
+  padding: var(--space-xl) var(--space-lg);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-growth-light, #e8f5ef);
+  text-align: center;
+}
+
+.radar-empty-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--color-growth-deep, #176246);
+}
+
+.radar-empty-sub {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-caption);
+  line-height: 1.6;
+  color: var(--color-text-sub);
+}

@@ -5,6 +5,18 @@
   color: var(--color-text-muted);
 }
 
+.retry-btn {
+  width: 240rpx;
+  height: 72rpx;
+  margin: 0 auto;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: var(--fs-body);
+}
+
 .eval-label {
   font-size: var(--fs-caption);
   color: var(--color-text-muted);

@@ -2,25 +2,33 @@
   "pages": [
     "pages/login/index",
     "pages/home/index",
+    "pages/attendance/result/index",
     "pages/activity/list/index",
     "pages/activity/detail/index",
     "pages/mine/index",
+    "pages/notice/index",
+    "pages/notice/detail/index",
     "pages/my/activity/index",
     "pages/my/evaluation/index",
     "pages/my/schedule/index",
     "pages/my/tag/index",
-    "pages/my/profile/index"
+    "pages/my/profile/index",
+    "pages/my/growth/index",
+    "pages/my/password/index",
+    "pages/owner/registration/index",
+    "pages/owner/attendance/index",
+    "pages/owner/result/index"
   ],
   "window": {
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#ffffff",
-    "navigationBarTitleText": "信工学院活动",
+    "navigationBarTitleText": "高校学生活动管理系统",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f4f6fa"
   },
   "tabBar": {
     "color": "#9aa1ac",
-    "selectedColor": "#2563eb",
+    "selectedColor": "#69A9E8",
     "backgroundColor": "#ffffff",
     "borderStyle": "white",
     "list": [

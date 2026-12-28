@@ -9,6 +9,9 @@ public class ActivityTypeVO {
     private String typeCode;
     private String typeName;
     private Integer sortOrder;
+    private Integer status;
+    /** 引用该类型的活动数量（用于前端禁用删除/编码编辑） */
+    private Long activityCount;
 
     public Long getId() {
         return id;
@@ -40,5 +43,21 @@ public class ActivityTypeVO {
 
     public void setSortOrder(Integer sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
+    }
+
+    public Long getActivityCount() {
+        return activityCount;
+    }
+
+    public void setActivityCount(Long activityCount) {
+        this.activityCount = activityCount;
     }
 }

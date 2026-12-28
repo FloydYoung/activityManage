@@ -31,4 +31,11 @@
         WHERE user_id = #{userId}
     </update>
 
+    <!-- 开发期遗留绑定（openid 以 dev: 开头）原地换绑：保留记录与 user_id，不删除数据 -->
+    <update id="replaceDevOpenid">
+        UPDATE sys_user_wechat
+        SET openid = #{openid}, bind_time = NOW(), last_login_time = NOW()
+        WHERE id = #{id}
+    </update>
+
 </mapper>

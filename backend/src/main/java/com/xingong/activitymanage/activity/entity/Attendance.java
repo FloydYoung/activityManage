@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 public class Attendance {
 
     private Long id;
+    public LocalDateTime checkoutTime;
     private Long registrationId;
     /** 签到时间 */
     private LocalDateTime checkTime;

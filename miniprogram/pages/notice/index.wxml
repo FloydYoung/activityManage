@@ -1,0 +1,74 @@
+<view class="page">
+
+  <!-- 筛选 + 全部已读 -->
+  <view class="notice-toolbar">
+    <view class="notice-tabs">
+      <view
+        class="notice-tab {{filter === 'all' ? 'notice-tab-active' : ''}}"
+        data-filter="all"
+        bindtap="switchFilter"
+      >全部</view>
+      <view wx:if="{{!onlyAnnouncement}}" class="notice-tab {{filter === 'changes' ? 'notice-tab-active' : ''}}" data-filter="changes" bindtap="switchFilter">活动变更</view>
+      <view
+        class="notice-tab {{filter === 'unread' ? 'notice-tab-active' : ''}}"
+        data-filter="unread"
+        bindtap="switchFilter"
+      >未读{{unread ? ' ' + unread : ''}}</view>
+    </view>
+    <view class="notice-readall {{unread ? '' : 'notice-readall-disabled'}}" bindtap="markAllRead">
+      全部已读
+    </view>
+  </view>
+
+  <view class="notice-announcement-filter" bindtap="toggleAnnouncement">
+    <view class="notice-check {{onlyAnnouncement ? 'notice-check-on' : ''}}">{{onlyAnnouncement ? '✓' : ''}}</view>
+    <text>只看公告</text>
+  </view>
+
+  <view class="state-text" wx:if="{{loading && !firstLoaded}}">正在加载…</view>
+
+  <block wx:elif="{{errorMessage && !list.length}}">
+    <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+  </block>
+
+  <empty-state
+    wx:elif="{{firstLoaded && !list.length}}"
+    text="{{filter === 'unread' ? '没有未读通知' : '暂无通知'}}"
+    hint="活动审核、延期、取消、报名状态变化与管理员公告会在这里通知你"
+  />
+
+  <block wx:else>
+    <view class="count-text">共 {{total}} 条通知</view>
+
+    <view
+      class="card notice {{item.readStatus === 0 ? 'notice-unread' : ''}}"
+      wx:for="{{list}}"
+      wx:key="id"
+      data-index="{{index}}"
+      bindtap="onItemTap"
+    >
+      <view class="notice-head">
+        <view class="notice-type">{{item.typeLabel}}</view>
+        <view class="notice-dot" wx:if="{{item.readStatus === 0}}"></view>
+        <view class="notice-time">{{item.timeText}}</view>
+      </view>
+      <view class="notice-title {{item.readStatus === 0 ? 'notice-title-unread' : ''}}">{{item.title}}</view>
+      <view class="notice-content ellipsis-2" wx:if="{{item.content}}">{{item.content}}</view>
+      <view class="notice-link" wx:if="{{item.noticeType === 'ANNOUNCEMENT' || item.bizType === 'ANNOUNCEMENT'}}">查看公告 ›</view>
+      <view class="notice-link" wx:elif="{{item.bizType === 'ACTIVITY' && item.bizId}}">查看活动 ›</view>
+    </view>
+
+    <view class="list-footer">
+      <text wx:if="{{loading}}">加载中…</text>
+      <text
+        wx:elif="{{footerError}}"
+        class="footer-retry"
+        bindtap="onFooterRetry"
+      >加载失败，点击重试</text>
+      <text wx:elif="{{finished}}">没有更多了</text>
+      <text wx:else>上拉加载更多</text>
+    </view>
+  </block>
+
+</view>

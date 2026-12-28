@@ -1,5 +1,7 @@
 package com.xingong.activitymanage.common.security;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.xingong.activitymanage.system.vo.OrganizationContext;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Set;
@@ -25,6 +27,25 @@ public class LoginUser implements Serializable {
 
     /** 权限标识列表（当前仅基于角色，预留） */
     private Set<String> permissions;
+
+    // 会话只记录组织选择，授权快照严格限定在本次认证请求。
+    private Long currentOrganizationId;
+    public boolean miniSession;
+    public String workspace;
+    @JsonIgnore public transient String activeWorkspace;
+    @JsonIgnore public transient DynamicAccess dynamic;
+    @JsonIgnore public transient List<String> workspaces;
+    @JsonIgnore transient List<String> effective;
+    public void restoreEffectiveRoles(List<String> previous) { effective = previous; }
+    public List<String> effectiveRoles() { return effective == null ? roles : effective; }
+    @JsonIgnore
+    private transient OrganizationContext organizationContext;
+
+    public Long getCurrentOrganizationId() { return currentOrganizationId; }
+    public void setCurrentOrganizationId(Long id) { currentOrganizationId = id; }
+    @JsonIgnore
+    public OrganizationContext getOrganizationContext() { return organizationContext; }
+    public void setOrganizationContext(OrganizationContext value) { organizationContext = value; }
 
     /** 当前 token */
     private String token;

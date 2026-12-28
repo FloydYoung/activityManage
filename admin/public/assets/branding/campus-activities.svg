@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">高校学生活动管理系统</title>
+  <rect width="64" height="64" rx="16" fill="#173b67"/>
+  <path d="M12 27 32 15l20 12v3H12z" fill="#fff"/>
+  <path d="M17 33h30v17H17z" fill="#fff"/>
+  <path d="M23 35h5v15h-5zm13 0h5v15h-5z" fill="#173b67"/>
+  <path d="M13 53h38" stroke="#8edcf2" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="32" cy="29" r="3.5" fill="#49c5e8"/>
+</svg>

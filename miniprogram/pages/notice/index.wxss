@@ -1,0 +1,167 @@
+/* 站内通知列表：只使用 app.wxss 中的设计令牌 */
+
+.state-text {
+  padding: var(--space-2xl) 0;
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.retry-btn {
+  margin: 0 auto;
+  width: 240rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: var(--fs-body);
+}
+
+.count-text {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-sm);
+}
+
+.list-footer {
+  padding: var(--space-md) 0 var(--space-sm);
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.footer-retry {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-md);
+  color: var(--color-primary);
+}
+
+.notice-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-md);
+}
+
+.notice-announcement-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: var(--space-sm);
+  color: var(--color-text-sub);
+  font-size: var(--fs-caption);
+}
+
+.notice-check {
+  width: 30rpx;
+  height: 30rpx;
+  line-height: 30rpx;
+  text-align: center;
+  border: 2rpx solid var(--color-border);
+  border-radius: 6rpx;
+  color: #fff;
+  font-size: 22rpx;
+}
+
+.notice-check-on {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.notice-tabs {
+  display: flex;
+  align-items: center;
+  background-color: var(--color-card);
+  border: 2rpx solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 4rpx;
+}
+
+.notice-tab {
+  padding: 8rpx 28rpx;
+  font-size: var(--fs-caption);
+  color: var(--color-text-sub);
+  border-radius: var(--radius-pill);
+}
+
+.notice-tab-active {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.notice-readall {
+  font-size: var(--fs-caption);
+  color: var(--color-primary);
+}
+
+.notice-readall-disabled {
+  color: var(--color-text-muted);
+}
+
+.notice {
+  position: relative;
+}
+
+.notice-unread {
+  border-color: var(--color-primary-border);
+}
+
+.notice-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-sm);
+}
+
+.notice-type {
+  max-width: 60%;
+  overflow: hidden;
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-neutral-light);
+  color: var(--color-text-sub);
+  font-size: var(--fs-tag);
+  line-height: 1.6;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.notice-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background-color: var(--color-danger);
+  margin-left: var(--space-xs);
+}
+
+.notice-time {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.notice-title {
+  font-size: var(--fs-subtitle);
+  color: var(--color-text);
+  line-height: 1.4;
+}
+
+.notice-title-unread {
+  font-weight: 600;
+}
+
+.notice-content {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-body);
+  color: var(--color-text-sub);
+  line-height: 1.6;
+}
+
+.notice-link {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-caption);
+  color: var(--color-primary);
+}

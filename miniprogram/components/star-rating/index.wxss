@@ -4,15 +4,18 @@
 }
 
 .star {
+  min-width: 64rpx;
   font-size: var(--fs-title);
   line-height: 1;
+  text-align: center;
   color: var(--color-border);
-  margin-right: var(--space-sm);
-  padding: var(--space-xs) 0;
+  margin-right: var(--space-xs);
+  padding: var(--space-sm) 0;
 }
 
 /* 只读时收紧星号尺寸与间距，避免在列表里占用过多横向空间 */
 .stars-readonly .star {
+  min-width: 0;
   font-size: var(--fs-body);
   margin-right: var(--space-xs);
   padding: 0;

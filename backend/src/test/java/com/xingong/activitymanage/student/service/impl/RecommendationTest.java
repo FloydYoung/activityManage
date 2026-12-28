@@ -62,6 +62,7 @@ class RecommendationTest {
     private final List<Long> userIds = new ArrayList<>();
     private final List<Long> studentIds = new ArrayList<>();
     private final List<Long> activityIds = new ArrayList<>();
+    private final List<Long> tagIds = new ArrayList<>();
     private final List<Long> courseIds = new ArrayList<>();
     private final List<Long> fileIds = new ArrayList<>();
     private final List<Long> importIds = new ArrayList<>();
@@ -91,6 +92,34 @@ class RecommendationTest {
         List<Long> ids = jdbcTemplate.queryForList(
                 "SELECT id FROM tag WHERE tag_type=? ORDER BY id", Long.class, tagType);
         return ids.get(offset);
+    }
+
+    /** 公共有效兴趣标签（status=1, review_status=1） */
+    private long publicInterestTagId(int offset) {
+        List<Long> ids = jdbcTemplate.queryForList(
+                "SELECT id FROM tag WHERE tag_type=1 AND status=1 AND review_status=1 ORDER BY id",
+                Long.class);
+        return ids.get(offset);
+    }
+
+    private String tagName(long tagId) {
+        return jdbcTemplate.queryForObject("SELECT tag_name FROM tag WHERE id=?", String.class, tagId);
+    }
+
+    /** 测试专用标签，可指定审核/启用状态，用例结束后删除 */
+    private long createTag(String name, int tagType, int status, int reviewStatus) {
+        jdbcTemplate.update(
+                "INSERT INTO tag(tag_name, tag_type, category_id, status, review_status) VALUES(?,?,?,?,?)",
+                name, tagType, tagType == 1 ? 1L : 10L, status, reviewStatus);
+        Long id = jdbcTemplate.queryForObject("SELECT id FROM tag WHERE tag_name=? AND tag_type=?",
+                Long.class, name, tagType);
+        tagIds.add(id);
+        return id;
+    }
+
+    private void addActivityInterestTag(long activityId, long tagId) {
+        jdbcTemplate.update("INSERT INTO activity_interest_tag(activity_id, tag_id) VALUES(?,?)",
+                activityId, tagId);
     }
 
     /** 默认夹具：状态 2(已发布)、报名时间窗开启、开始时间在 3 天后 */
@@ -164,9 +193,9 @@ class RecommendationTest {
                 + "success_count, fail_count) VALUES(?,?,1,1,1,0)", studentId, fileId);
         Long importId = jdbcTemplate.queryForObject("SELECT MAX(id) FROM schedule_import", Long.class);
         importIds.add(importId);
-        jdbcTemplate.update("INSERT INTO schedule_course(student_id, import_id, course_name, weekday, "
-                + "start_section, end_section, start_week, end_week, week_type) VALUES(?,?,'冲突课程',?,1,4,1,100,0)",
-                studentId, importId, weekday);
+        jdbcTemplate.update("INSERT INTO schedule_course(import_id, course_name, weekday, "
+                + "start_section, end_section, start_week, end_week, week_type) VALUES(?,'冲突课程',?,1,4,1,100,0)",
+                importId, weekday);
         courseIds.add(jdbcTemplate.queryForObject("SELECT MAX(id) FROM schedule_course", Long.class));
     }
 
@@ -204,15 +233,22 @@ class RecommendationTest {
             jdbcTemplate.update("DELETE FROM activity_grade_condition WHERE activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity_class_condition WHERE activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_interest_tag WHERE activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM registration WHERE activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity WHERE id=?", aid);
+        }
+        for (long tagId : tagIds) {
+            jdbcTemplate.update("DELETE FROM student_tag WHERE tag_id=?", tagId);
+            jdbcTemplate.update("DELETE FROM activity_interest_tag WHERE tag_id=?", tagId);
+            jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE tag_id=?", tagId);
+            jdbcTemplate.update("DELETE FROM tag WHERE id=?", tagId);
         }
         for (long cid : courseIds) {
             jdbcTemplate.update("DELETE FROM schedule_course WHERE id=?", cid);
         }
         for (long sid : studentIds) {
             jdbcTemplate.update("DELETE FROM student_tag WHERE student_id=?", sid);
-            jdbcTemplate.update("DELETE FROM schedule_course WHERE student_id=?", sid);
+            jdbcTemplate.update("DELETE FROM schedule_course WHERE import_id IN (SELECT id FROM schedule_import WHERE student_id=?)", sid);
             jdbcTemplate.update("DELETE FROM schedule_import WHERE student_id=?", sid);
             jdbcTemplate.update("DELETE FROM student WHERE id=?", sid);
         }
@@ -223,6 +259,7 @@ class RecommendationTest {
             jdbcTemplate.update("DELETE FROM sys_user WHERE id=?", uid);
         }
         activityIds.clear();
+        tagIds.clear();
         courseIds.clear();
         studentIds.clear();
         userIds.clear();
@@ -238,10 +275,11 @@ class RecommendationTest {
         long creatorId = createUser();
         long userId = createUser();
         long studentId = createStudent(userId);
-        long interestId = tagId(TagType.INTEREST, 4); // 「编程」
+        long interestId = publicInterestTagId(0);
         addTag(studentId, interestId);
 
-        long matched = createActivity(creatorId, TYPE_OTHER, "P13推荐-编程工作坊");
+        long matched = createActivity(creatorId, TYPE_OTHER, "P13推荐-兴趣关联活动");
+        addActivityInterestTag(matched, interestId);
         long baseline = createActivity(creatorId, TYPE_OTHER, "P13推荐-兴趣对照活动");
 
         setAuth(userId);
@@ -252,8 +290,210 @@ class RecommendationTest {
         assertNotNull(hit, "命中兴趣标签的活动应被推荐");
         assertNotNull(miss, "无匹配的活动也应进入候选（无条件限制）");
         assertEquals(RecommendationScore.INTEREST_MATCH_SCORE, hit.getScore() - miss.getScore());
+        assertEquals(100, hit.getInterestMatchScore());
+        assertEquals(List.of(tagName(interestId)), hit.getMatchedInterestTags());
+        assertTrue(hit.getInterestMatchReason().contains("1项兴趣标签"));
         assertTrue(hit.getReasons().stream().anyMatch(r -> r.contains("兴趣标签")),
                 "应给出可读的兴趣匹配理由：" + hit.getReasons());
+        assertEquals(0, miss.getInterestMatchScore());
+        assertTrue(miss.getMatchedInterestTags().isEmpty());
+        assertNull(miss.getInterestMatchReason());
+    }
+
+    @Test
+    void 兴趣匹配度_部分匹配按Jaccard计算() {
+        long creatorId = createUser();
+        long userId = createUser();
+        long studentId = createStudent(userId);
+        long tagA = publicInterestTagId(0);
+        long tagB = publicInterestTagId(1);
+        long tagC = publicInterestTagId(2);
+        addTag(studentId, tagA);
+        addTag(studentId, tagB);
+
+        long activityId = createActivity(creatorId, TYPE_OTHER, "P13推荐-部分兴趣活动");
+        addActivityInterestTag(activityId, tagA);
+        addActivityInterestTag(activityId, tagC);
+
+        setAuth(userId);
+        RecommendationVO vo = find(recommendAll(), activityId);
+
+        assertNotNull(vo);
+        // 交集 1 / 并集 3 = 33.33% -> 33
+        assertEquals(33, vo.getInterestMatchScore());
+        assertEquals(List.of(tagName(tagA)), vo.getMatchedInterestTags());
+        assertEquals("与你的1项兴趣标签相匹配", vo.getInterestMatchReason());
+        // 33% × 40 = 13.2 -> 13
+        assertEquals(13, vo.getScore());
+    }
+
+    @Test
+    void 兴趣无匹配或任一侧为空_不产生虚假匹配度() {
+        long creatorId = createUser();
+        long userId = createUser();
+        long studentId = createStudent(userId);
+        long studentTag = publicInterestTagId(0);
+        long otherTag = publicInterestTagId(1);
+        addTag(studentId, studentTag);
+
+        long noMatch = createActivity(creatorId, TYPE_OTHER, "P13推荐-兴趣不匹配");
+        addActivityInterestTag(noMatch, otherTag);
+        long activityNoTags = createActivity(creatorId, TYPE_OTHER, "P13推荐-活动无兴趣标签");
+
+        setAuth(userId);
+        PageResult<RecommendationVO> page = recommendAll();
+        RecommendationVO noMatchVo = find(page, noMatch);
+        RecommendationVO noTagsVo = find(page, activityNoTags);
+        assertNotNull(noMatchVo);
+        assertNotNull(noTagsVo);
+        assertEquals(0, noMatchVo.getInterestMatchScore());
+        assertEquals(0, noTagsVo.getInterestMatchScore());
+        assertTrue(noMatchVo.getMatchedInterestTags().isEmpty());
+        assertTrue(noTagsVo.getMatchedInterestTags().isEmpty());
+
+        // 学生没有任何兴趣标签时，原有推荐结果仍然返回
+        long userNoTags = createUser();
+        createStudent(userNoTags);
+        setAuth(userNoTags);
+        RecommendationVO noStudentTagsVo = find(recommendAll(), noMatch);
+        assertNotNull(noStudentTagsVo, "学生无兴趣标签时活动不能消失");
+        assertEquals(0, noStudentTagsVo.getInterestMatchScore());
+    }
+
+    @Test
+    void 待审核和停用兴趣标签不参与匹配() {
+        long creatorId = createUser();
+        long userId = createUser();
+        long studentId = createStudent(userId);
+        String suffix = String.valueOf(SEQ.incrementAndGet());
+        long pending = createTag("P13待审核兴趣" + suffix, TagType.INTEREST, 0, 0);
+        long rejected = createTag("P13驳回兴趣" + suffix, TagType.INTEREST, 0, 2);
+        addTag(studentId, pending);
+        addTag(studentId, rejected);
+        long activityId = createActivity(creatorId, TYPE_OTHER, "P13推荐-非公共兴趣活动");
+        addActivityInterestTag(activityId, pending);
+        addActivityInterestTag(activityId, rejected);
+
+        setAuth(userId);
+        RecommendationVO vo = find(recommendAll(), activityId);
+
+        assertNotNull(vo);
+        assertEquals(0, vo.getInterestMatchScore());
+        assertTrue(vo.getMatchedInterestTags().isEmpty());
+    }
+
+    @Test
+    void 技能标签不参与兴趣匹配() {
+        long creatorId = createUser();
+        long userId = createUser();
+        long studentId = createStudent(userId);
+        long skillId = tagId(TagType.SKILL, 0);
+        addTag(studentId, skillId);
+        long activityId = createActivity(creatorId, TYPE_OTHER, "P13推荐-技能非兴趣");
+        // 即使数据异常地建立了活动兴趣关联，推荐查询也会按 tag_type=1 过滤
+        addActivityInterestTag(activityId, skillId);
+
+        setAuth(userId);
+        RecommendationVO vo = find(recommendAll(), activityId);
+
+        assertNotNull(vo);
+        assertEquals(0, vo.getInterestMatchScore());
+        assertTrue(vo.getMatchedInterestTags().isEmpty());
+    }
+
+    @Test
+    void 兴趣集合重复数据按去重后计算() {
+        // 两侧都含重复元素，结果应与去重后的集合完全一致
+        assertEquals(33, RecommendationServiceImpl.jaccardScore(
+                List.of(1L, 1L, 2L, 2L), List.of(2L, 2L, 3L, 3L)));
+        assertEquals(RecommendationServiceImpl.jaccardScore(List.of(1L, 2L), List.of(2L, 3L)),
+                RecommendationServiceImpl.jaccardScore(
+                        List.of(1L, 1L, 2L), List.of(2L, 2L, 3L)));
+        assertEquals(100, RecommendationServiceImpl.jaccardScore(
+                List.of(1L, 1L), List.of(1L, 1L)));
+        assertEquals(0, RecommendationServiceImpl.jaccardScore(List.of(), List.of(1L)));
+        assertEquals(0, RecommendationServiceImpl.jaccardScore(List.of(1L), List.of()));
+    }
+
+    @Test
+    void 高兴趣匹配度活动优先展示() {
+        long creatorId = createUser();
+        long userId = createUser();
+        long studentId = createStudent(userId);
+        long interestId = publicInterestTagId(0);
+        addTag(studentId, interestId);
+
+        LocalDateTime start = LocalDateTime.now().plusDays(4).withHour(9).withMinute(0)
+                .withSecond(0).withNano(0);
+        long matched = createActivity(creatorId, TYPE_OTHER, "P13推荐-高匹配排序", 2,
+                start, start.plusHours(1));
+        addActivityInterestTag(matched, interestId);
+        long baseline = createActivity(creatorId, TYPE_OTHER, "P13推荐-低匹配排序", 2,
+                start.plusHours(2), start.plusHours(3));
+
+        setAuth(userId);
+        List<RecommendationVO> rows = recommendAll().getRows();
+        int matchedIndex = indexOf(rows, matched);
+        int baselineIndex = indexOf(rows, baseline);
+        assertTrue(matchedIndex >= 0 && baselineIndex >= 0);
+        assertTrue(matchedIndex < baselineIndex, "高兴趣匹配活动应排在无匹配活动之前");
+    }
+
+    @Test
+    void 匹配度相同沿用原有开始时间排序() {
+        long creatorId = createUser();
+        long userId = createUser();
+        long studentId = createStudent(userId);
+        long interestId = publicInterestTagId(0);
+        addTag(studentId, interestId);
+
+        LocalDateTime base = LocalDateTime.now().plusDays(5).withHour(9).withMinute(0)
+                .withSecond(0).withNano(0);
+        long earlier = createActivity(creatorId, TYPE_OTHER, "P13推荐-同匹配早开始", 2,
+                base, base.plusHours(1));
+        addActivityInterestTag(earlier, interestId);
+        long later = createActivity(creatorId, TYPE_OTHER, "P13推荐-同匹配晚开始", 2,
+                base.plusDays(1), base.plusDays(1).plusHours(1));
+        addActivityInterestTag(later, interestId);
+
+        setAuth(userId);
+        List<RecommendationVO> rows = recommendAll().getRows();
+        assertTrue(indexOf(rows, earlier) < indexOf(rows, later),
+                "匹配度相同时应沿用原有开始时间升序");
+    }
+
+    @Test
+    void 兴趣推荐只使用当前学生自己的标签() {
+        long creatorId = createUser();
+        long userA = createUser();
+        long studentA = createStudent(userA);
+        long userB = createUser();
+        createStudent(userB);
+        long interestId = publicInterestTagId(0);
+        addTag(studentA, interestId);
+
+        long activityId = createActivity(creatorId, TYPE_OTHER, "P13推荐-兴趣隔离");
+        addActivityInterestTag(activityId, interestId);
+
+        setAuth(userA);
+        RecommendationVO matchA = find(recommendAll(), activityId);
+        assertNotNull(matchA);
+        assertEquals(100, matchA.getInterestMatchScore());
+
+        setAuth(userB);
+        RecommendationVO matchB = find(recommendAll(), activityId);
+        assertNotNull(matchB, "无兴趣标签的学生仍应看到活动");
+        assertEquals(0, matchB.getInterestMatchScore());
+        assertTrue(matchB.getMatchedInterestTags().isEmpty());
+    }
+
+    private int indexOf(List<RecommendationVO> rows, long activityId) {
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).getActivityId() == activityId) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     // ---------- 2. 技能匹配 ----------

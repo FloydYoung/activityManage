@@ -4,20 +4,56 @@
 <mapper namespace="com.xingong.activitymanage.activity.mapper.RegistrationMapper">
 
     <sql id="registrationColumns">
-        r.id, r.activity_id, r.student_id, r.status,
-        r.create_time AS register_time, r.cancel_time,
+        r.id, r.activity_id, r.student_id, r.status, r.source_type,
+        r.create_time AS register_time, r.cancel_time, r.cancel_reason, r.confirm_time,
+        att.check_time,att.checkout_time,att.check_method,att.checkout_method,act_mode.attendance_mode,act_mode.status activity_status,
         u.real_name AS student_name, s.student_no, u.username,
         m.major_name, g.grade_name, c.class_name
     </sql>
 
+    <sql id="registrationFrom">
+        FROM registration r
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        JOIN activity act_mode ON act_mode.id=r.activity_id
+        LEFT JOIN attendance att ON att.registration_id = r.id
+    </sql>
+
+    <sql id="registrationWhere">
+        <where>
+            r.activity_id = #{query.activityId}
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (u.real_name LIKE CONCAT('%', #{query.keyword}, '%')
+                     OR s.student_no LIKE CONCAT('%', #{query.keyword}, '%'))
+            </if>
+            <if test="query.sourceType != null and query.sourceType != ''">AND r.source_type=#{query.sourceType}</if>
+            <if test="query.status != null">
+                AND r.status = #{query.status}
+            </if>
+            <if test="query.attendanceStatus != null">
+                <choose>
+                    <when test="query.attendanceStatus == 1">
+                        AND att.id IS NOT NULL
+                    </when>
+                    <otherwise>
+                        AND att.id IS NULL
+                    </otherwise>
+                </choose>
+            </if>
+        </where>
+    </sql>
+
     <select id="selectByActivityAndStudent" resultType="com.xingong.activitymanage.activity.entity.Registration">
-        SELECT id, activity_id, student_id, status, create_time, cancel_time
+        SELECT id, activity_id, student_id, status, create_time, cancel_time, cancel_reason, confirm_time
         FROM registration
         WHERE activity_id = #{activityId} AND student_id = #{studentId}
     </select>
 
     <select id="selectById" resultType="com.xingong.activitymanage.activity.entity.Registration">
-        SELECT id, activity_id, student_id, status, create_time, cancel_time
+        SELECT id, activity_id, student_id, status, create_time, cancel_time, cancel_reason, confirm_time
         FROM registration
         WHERE id = #{id}
     </select>
@@ -29,33 +65,93 @@
 
     <update id="restore">
         UPDATE registration
-        SET status = 1, cancel_time = NULL, create_time = NOW()
+        SET status = 1, cancel_time = NULL, cancel_reason = NULL, confirm_time = NULL, create_time = NOW()
         WHERE id = #{id}
     </update>
 
     <update id="cancel">
         UPDATE registration
-        SET status = 0, cancel_time = NOW()
+        SET status = 0, cancel_time = NOW(), cancel_reason = #{cancelReason}
         WHERE id = #{id}
     </update>
 
-    <select id="selectRegistrationList" resultType="com.xingong.activitymanage.activity.vo.RegistrationVO">
-        SELECT <include refid="registrationColumns"/>
+    <update id="cancelValidById">
+        UPDATE registration
+        SET status = 0, cancel_time = NOW(), cancel_reason = #{cancelReason}
+        WHERE id = #{id} AND status = 1
+    </update>
+
+    <update id="confirmPendingById">
+        UPDATE registration
+        SET status = 1, confirm_time = NOW(), cancel_time = NULL, cancel_reason = NULL
+        WHERE id = #{id} AND status = 2
+    </update>
+
+    <update id="cancelPendingById">
+        UPDATE registration
+        SET status = 0, cancel_time = NOW(), cancel_reason = #{cancelReason}
+        WHERE id = #{id} AND status = 2
+    </update>
+
+    <update id="markPendingConfirm">
+        UPDATE registration
+        SET status = 2, confirm_time = NULL
+        WHERE id = #{id}
+    </update>
+
+    <update id="confirm">
+        UPDATE registration
+        SET status = 1, confirm_time = NOW(), cancel_time = NULL, cancel_reason = NULL
+        WHERE id = #{id}
+    </update>
+
+    <update id="autoCancel">
+        UPDATE registration
+        SET status = 0, cancel_time = NOW(), cancel_reason = #{cancelReason}
+        WHERE id = #{id}
+    </update>
+
+    <update id="autoCancelPendingByActivity">
+        UPDATE registration
+        SET status = 0, cancel_time = NOW(), cancel_reason = #{cancelReason}
+        WHERE activity_id = #{activityId} AND status = 2
+    </update>
+
+    <select id="selectAffectedRegistrations"
+            resultType="com.xingong.activitymanage.activity.vo.AffectedRegistrationVO">
+        SELECT r.id AS registration_id, r.student_id, s.user_id, u.real_name AS student_name,
+               g.major_id, c.grade_id, s.class_id
         FROM registration r
         INNER JOIN student s ON s.id = r.student_id
         INNER JOIN sys_user u ON u.id = s.user_id
         INNER JOIN student_class c ON c.id = s.class_id
         INNER JOIN grade g ON g.id = c.grade_id
-        INNER JOIN major m ON m.id = g.major_id
-        WHERE r.activity_id = #{activityId}
+        WHERE r.activity_id = #{activityId} AND r.status = #{status}
+        ORDER BY r.id
+    </select>
+
+    <select id="selectRegistrationList" resultType="com.xingong.activitymanage.activity.vo.RegistrationVO">
+        SELECT <include refid="registrationColumns"/>
+        <include refid="registrationFrom"/>
+        <include refid="registrationWhere"/>
+        ORDER BY r.id
+        LIMIT #{query.offset}, #{query.pageSize}
+    </select>
+
+    <select id="selectRegistrationListForExport"
+            resultType="com.xingong.activitymanage.activity.vo.RegistrationVO">
+        SELECT <include refid="registrationColumns"/>, act.activity_name
+        <include refid="registrationFrom"/>
+        INNER JOIN activity act ON act.id = r.activity_id
+        <include refid="registrationWhere"/>
         ORDER BY r.id
         LIMIT #{offset}, #{pageSize}
     </select>
 
     <select id="countRegistration" resultType="long">
         SELECT COUNT(*)
-        FROM registration
-        WHERE activity_id = #{activityId}
+        <include refid="registrationFrom"/>
+        <include refid="registrationWhere"/>
     </select>
 
     <select id="selectStudentSkillTagIds" resultType="long">
@@ -71,4 +167,79 @@
         WHERE activity_id = #{activityId} AND status = 1
     </select>
 
+    <select id="countByStatus" resultType="com.xingong.activitymanage.activity.vo.RegistrationStatsVO">
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(status=1 AND source_type='FORCED'),0) AS forced_count,
+               COALESCE(SUM(status=1 AND source_type='SELF'),0) AS self_count,
+               COALESCE(SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), 0) AS registered,
+               COALESCE(SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END), 0) AS pending,
+               COALESCE(SUM(CASE WHEN status = 0 THEN 1 ELSE 0 END), 0) AS cancelled
+        FROM registration
+        WHERE activity_id = #{activityId}
+    </select>
+
+    <!-- 一条学籍链对应一个学生，范围使用 EXISTS，不按命中次数扩行。 -->
+    <sql id="eligible">
+        FROM student s
+        JOIN sys_user u ON u.id=s.user_id AND u.status=1
+        JOIN student_class c ON c.id=s.class_id
+        JOIN grade g ON g.id=c.grade_id
+        JOIN major m ON m.id=g.major_id
+        JOIN organization o ON o.id=m.organization_id AND o.status=1 AND o.org_type IN ('DEPARTMENT','COLLEGE')
+        JOIN organization college ON college.id=IF(o.org_type='COLLEGE',o.id,o.parent_id)
+            AND college.status=1 AND college.org_type='COLLEGE'
+        JOIN organization school ON school.id=college.parent_id AND school.status=1 AND school.org_type='SCHOOL'
+        JOIN activity a ON a.id=#{id}
+        WHERE EXISTS (SELECT 1 FROM global_builtin_assignment ur JOIN builtin_global_role r ON r.id=ur.role_id
+                      WHERE ur.user_id=u.id AND r.role_code='STUDENT')
+          AND EXISTS (SELECT 1 FROM activity_participation_scope x WHERE x.activity_id=a.id AND (
+               (x.scope_type='CLASS' AND x.class_id=c.id AND x.organization_id=o.id)
+            OR (x.scope_type='DEPARTMENT' AND x.organization_id=o.id AND o.org_type='DEPARTMENT')
+            OR (x.scope_type='COLLEGE' AND x.organization_id=college.id)
+            OR (x.scope_type='SCHOOL' AND x.organization_id=school.id)))
+          AND (NOT EXISTS (SELECT 1 FROM activity_major_condition k WHERE k.activity_id=a.id)
+            OR EXISTS (SELECT 1 FROM activity_major_condition k WHERE k.activity_id=a.id AND k.major_id=m.id))
+          AND (NOT EXISTS (SELECT 1 FROM activity_grade_condition k WHERE k.activity_id=a.id)
+            OR EXISTS (SELECT 1 FROM activity_grade_condition k WHERE k.activity_id=a.id AND k.grade_id=g.id))
+          AND (NOT EXISTS (SELECT 1 FROM activity_class_condition k WHERE k.activity_id=a.id)
+            OR EXISTS (SELECT 1 FROM activity_class_condition k WHERE k.activity_id=a.id AND k.class_id=c.id))
+          AND NOT EXISTS (SELECT 1 FROM activity_skill_condition k WHERE k.activity_id=a.id
+              AND NOT EXISTS (SELECT 1 FROM student_tag st JOIN tag t ON t.id=st.tag_id AND t.tag_type=2
+                              WHERE st.student_id=s.id AND st.tag_id=k.tag_id))
+          AND NOT EXISTS (SELECT 1 FROM registration r JOIN activity b ON b.id=r.activity_id
+              WHERE r.student_id=s.id AND r.status=1 AND b.id!=a.id AND b.status IN (2,3,4)
+              AND DATE_FORMAT(b.start_time,'%Y%m%d%H%i') &lt; DATE_FORMAT(a.end_time,'%Y%m%d%H%i')
+              AND DATE_FORMAT(b.end_time,'%Y%m%d%H%i') &gt; DATE_FORMAT(a.start_time,'%Y%m%d%H%i'))
+    </sql>
+
+    <select id="lockCandidates" resultType="long">
+        SELECT s.id <include refid="eligible"/> AND s.id &gt; #{after} ORDER BY s.id LIMIT 500 FOR UPDATE OF s
+    </select>
+    <select id="eligibleBatch" resultType="long">
+        SELECT s.id <include refid="eligible"/>
+          AND s.id IN <foreach collection="ids" item="sid" open="(" close=")" separator=",">#{sid}</foreach>
+          AND NOT EXISTS (SELECT 1 FROM registration r WHERE r.activity_id=a.id AND r.student_id=s.id)
+        ORDER BY s.id
+    </select>
+    <insert id="insertForced">
+        INSERT INTO registration(activity_id,student_id,status,source_type) VALUES
+        <foreach collection="ids" item="sid" separator=",">(#{id},#{sid},#{status},'FORCED')</foreach>
+    </insert>
+    <select id="invalidTargets" resultType="boolean">
+        SELECT COUNT(*)=0 OR COUNT(*)!=COUNT(CASE WHEN o.status=1 AND (
+          (o.org_type='SCHOOL' AND x.scope_type='SCHOOL' AND o.parent_id IS NULL)
+          OR ((o.org_type=x.scope_type OR (x.scope_type='CLASS' AND m.organization_id=o.id))
+           AND ((o.org_type='COLLEGE' AND p.org_type='SCHOOL' AND p.status=1)
+             OR (o.org_type='DEPARTMENT' AND p.org_type='COLLEGE' AND p.status=1 AND root.org_type='SCHOOL' AND root.status=1)))
+          ) THEN 1 END)
+        FROM activity_participation_scope x JOIN organization o ON o.id=x.organization_id
+        LEFT JOIN organization p ON p.id=o.parent_id LEFT JOIN organization root ON root.id=p.parent_id
+        LEFT JOIN student_class c ON c.id=x.class_id LEFT JOIN grade g ON g.id=c.grade_id
+        LEFT JOIN major m ON m.id=g.major_id WHERE x.activity_id=#{id}
+    </select>
+    <select id="myForced" resultType="long">
+        SELECT r.activity_id FROM registration r JOIN student s ON s.id=r.student_id
+        WHERE s.user_id=#{user} AND r.source_type='FORCED' AND r.status=1 AND r.activity_id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
 </mapper>

@@ -5,7 +5,8 @@ export const ACTIVITY_STATUS = {
   PUBLISHED: 2, // 已发布
   IN_PROGRESS: 3, // 进行中
   ENDED: 4, // 已结束
-  CANCELLED: 5 // 已取消
+  CANCELLED: 5, // 已取消
+  ARCHIVED: 6 // 已归档
 }
 
 const STATUS_META = {
@@ -14,7 +15,8 @@ const STATUS_META = {
   [ACTIVITY_STATUS.PUBLISHED]: { label: '已发布', tag: 'success' },
   [ACTIVITY_STATUS.IN_PROGRESS]: { label: '进行中', tag: 'primary' },
   [ACTIVITY_STATUS.ENDED]: { label: '已结束', tag: 'info' },
-  [ACTIVITY_STATUS.CANCELLED]: { label: '已取消', tag: 'danger' }
+  [ACTIVITY_STATUS.CANCELLED]: { label: '已取消', tag: 'danger' },
+  [ACTIVITY_STATUS.ARCHIVED]: { label: '已归档', tag: 'info' }
 }
 
 // 状态下拉选项（按数值升序）
@@ -27,6 +29,9 @@ export function statusName(status) {
   const meta = STATUS_META[status]
   return meta ? meta.label : '未知'
 }
+
+/** 成长画像按类型编码统计，这些编码不允许修改或删除（可停用） */
+export const PROTECTED_TYPE_CODES = ['COMPETITION', 'LECTURE', 'SPORTS', 'VOLUNTEER']
 
 export function statusTagType(status) {
   const meta = STATUS_META[status]

@@ -1,5 +1,7 @@
 package com.xingong.activitymanage.system.service;
 
+import com.xingong.activitymanage.system.vo.MiniLoginVO;
+
 /**
  * 微信小程序认证服务。
  *
@@ -26,4 +28,18 @@ public interface WxAuthService {
      * @return token
      */
     String bind(String code, String username, String password);
+
+    /**
+     * 小程序账号密码登录（主登录方式）。
+     *
+     * <p>用户名 + 密码是唯一登录凭据；若该账号尚未绑定微信，则用本次 code
+     * 完成一次性绑定。绑定失败（无 code / code 失效 / 微信已绑定其他账号）
+     * <b>不会阻断登录</b>，也不会新增或覆盖绑定记录。</p>
+     *
+     * @param code     小程序 wx.login() 返回的 code，仅用于首次绑定，可为空
+     * @param username 学生 / 活动负责人账号
+     * @param password 账号密码
+     * @return token + 绑定结果提示
+     */
+    MiniLoginVO miniLogin(String code, String username, String password);
 }

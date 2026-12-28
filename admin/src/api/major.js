@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
-export function listMajors() {
-  return request.get('/system/major/list')
+export function listMajors(params) {
+  return request.get('/system/major/list', { params })
 }
 
 export function getMajor(id) {

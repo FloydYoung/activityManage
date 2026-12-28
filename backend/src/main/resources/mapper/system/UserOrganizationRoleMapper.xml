@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.system.mapper.UserOrganizationRoleMapper">
+    <sql id="orgProjection">
+        (SELECT COALESCE(legacy_org_id,id) id,user_id,organization_id,directory_id role_id,
+                enabled status,created_at create_time,updated_at update_time,ends_at expires_at
+         FROM role_assignment WHERE kind='ORG')
+    </sql>
+    <sql id="grants">
+        SELECT a.id, a.user_id, u.username, u.real_name, a.organization_id, o.org_name, o.org_code,
+               r.base_id role_id, r.role_code, r.role_name, a.status, a.expires_at,
+               CASE WHEN a.status=0 THEN '停用' WHEN a.expires_at &lt;= NOW() THEN '已过期'
+                    WHEN u.status=0 OR o.status=0 OR m.status=0 THEN '归属或账号停用' ELSE '有效' END validity
+        FROM <include refid="orgProjection"/> a JOIN sys_user u ON u.id = a.user_id
+        JOIN sys_user_organization m ON m.user_id=a.user_id AND m.organization_id=a.organization_id
+        JOIN organization o ON o.id = a.organization_id JOIN builtin_org_role r ON r.id = a.role_id
+    </sql>
+    <select id="byUser" resultType="com.xingong.activitymanage.system.vo.UserOrganizationRoleVO">
+        <include refid="grants"/> WHERE a.user_id = #{userId} ORDER BY a.organization_id, a.id
+    </select>
+    <select id="byOrganization" resultType="com.xingong.activitymanage.system.vo.UserOrganizationRoleVO">
+        <include refid="grants"/> WHERE a.organization_id = #{organizationId} ORDER BY a.user_id, a.id
+    </select>
+    <select id="lockGrants" resultType="com.xingong.activitymanage.system.entity.UserOrganizationRole">
+        SELECT id, user_id, organization_id, (SELECT base_id FROM builtin_org_role WHERE id=role_id) role_id, status, create_time, update_time, expires_at
+        FROM <include refid="orgProjection"/> a WHERE user_id = #{userId} AND organization_id = #{organizationId}
+        ORDER BY id FOR UPDATE
+    </select>
+    <insert id="insert">
+        INSERT INTO role_assignment (kind,user_id,organization_id,membership_id,directory_id,enabled,ends_at)
+        VALUES ('ORG',#{userId},#{organizationId},(SELECT id FROM sys_user_organization WHERE user_id=#{userId} AND organization_id=#{organizationId}), (SELECT id FROM builtin_org_role WHERE base_id=#{roleId}), #{status}, #{expiresAt})
+    </insert>
+    <sql id="scope">
+        WHERE kind='ORG' AND COALESCE(legacy_org_id,id) = #{id} AND user_id = #{userId} AND organization_id = #{organizationId}
+    </sql>
+    <update id="update">
+        UPDATE role_assignment SET version=version+1,directory_id = (SELECT id FROM builtin_org_role WHERE base_id=#{roleId}), enabled = #{status}, ends_at = #{expiresAt} <include refid="scope"/>
+    </update>
+    <delete id="revoke">
+        DELETE FROM role_assignment <include refid="scope"/>
+    </delete>
+</mapper>

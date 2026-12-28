@@ -58,4 +58,16 @@
         <foreach collection="activityIds" item="item" open="(" separator="," close=")">#{item}</foreach>
     </select>
 
+    <!-- 活动兴趣标签只取公共有效兴趣标签，一次批量查询避免逐活动 N+1 -->
+    <select id="selectInterestTagRefs" resultType="com.xingong.activitymanage.student.vo.ActivityConditionRefVO">
+        SELECT ait.activity_id, ait.tag_id AS ref_id
+        FROM activity_interest_tag ait
+        INNER JOIN tag t ON t.id = ait.tag_id
+        WHERE ait.activity_id IN
+        <foreach collection="activityIds" item="item" open="(" separator="," close=")">#{item}</foreach>
+          AND t.tag_type = 1
+          AND t.status = 1
+          AND t.review_status = 1
+    </select>
+
 </mapper>

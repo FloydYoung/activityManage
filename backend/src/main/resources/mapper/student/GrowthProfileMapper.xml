@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.student.mapper.GrowthProfileMapper">
+
+    <!--
+      参与口径：
+      1. 真实签到记录 attendance 是“实际参与”的唯一依据；
+      2. 报名必须有效（status=1），已取消/待确认不算；
+      3. 活动排除已取消(5)，保留已发布/进行中/已结束/已归档的历史参与；
+      4. 年度按 attendance.check_time 半开区间归属，跨年活动归入实际签到年份；
+      5. 一条报名最多一条签到，报名(活动,学生)唯一，活动数不会重复。
+    -->
+    <sql id="participationFrom">
+        FROM attendance att
+        INNER JOIN registration r ON r.id = att.registration_id
+        INNER JOIN activity a ON a.id = r.activity_id
+        LEFT JOIN activity_type t ON t.id = a.type_id
+    </sql>
+
+    <sql id="participationWhere">
+        WHERE <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+          AND att.check_time &gt;= #{yearStart}
+          AND att.check_time &lt; #{yearEnd}
+    </sql>
+
+    <select id="selectStudentAggregate"
+            resultType="com.xingong.activitymanage.student.dto.GrowthAggregateDTO">
+        SELECT COUNT(DISTINCT a.id) AS activity_count,
+               COUNT(DISTINCT a.type_id) AS type_count,
+               COUNT(DISTINCT DATE_FORMAT(att.check_time, '%Y-%m')) AS month_count
+        <include refid="participationFrom"/>
+        <include refid="participationWhere"/>
+          AND r.student_id = #{studentId}
+    </select>
+
+    <select id="selectStudentTypeCounts"
+            resultType="com.xingong.activitymanage.student.dto.GrowthTypeCountDTO">
+        SELECT a.type_id AS type_id,
+               t.type_code AS type_code,
+               COALESCE(t.type_name, '未分类') AS type_name,
+               COUNT(DISTINCT a.id) AS activity_count
+        <include refid="participationFrom"/>
+        <include refid="participationWhere"/>
+          AND r.student_id = #{studentId}
+        GROUP BY a.type_id, t.type_code, t.type_name
+        ORDER BY (a.type_id IS NULL), activity_count DESC, a.type_id
+    </select>
+
+    <!--
+      统计机会：年度内与统计区间有交集、且处于已发布/进行中/已结束/已归档的活动。
+      用于区分“有活动机会但学生未参与（0 分）”和“年度内根本没有该类活动（不可用）”。
+    -->
+    <select id="selectOpportunityTypeCounts"
+            resultType="com.xingong.activitymanage.student.dto.GrowthTypeCountDTO">
+        SELECT a.type_id AS type_id,
+               t.type_code AS type_code,
+               COALESCE(t.type_name, '未分类') AS type_name,
+               COUNT(DISTINCT a.id) AS activity_count
+        FROM activity a
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        WHERE a.status IN (2, 3, 4, 6)
+          AND a.start_time &lt; #{yearEnd}
+          AND a.end_time &gt;= #{yearStart}
+        GROUP BY a.type_id, t.type_code, t.type_name
+        ORDER BY (a.type_id IS NULL), activity_count DESC, a.type_id
+    </select>
+
+    <select id="selectCohortStudentIds" resultType="long">
+        SELECT s.id
+        FROM student s
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        WHERE u.status = 1
+          AND g.grade_name = #{gradeName}
+          AND s.id &lt;&gt; #{excludeStudentId}
+        ORDER BY s.id
+    </select>
+
+    <select id="selectCohortAggregates"
+            resultType="com.xingong.activitymanage.student.dto.GrowthAggregateDTO">
+        SELECT r.student_id AS student_id,
+               COUNT(DISTINCT a.id) AS activity_count,
+               COUNT(DISTINCT a.type_id) AS type_count,
+               COUNT(DISTINCT DATE_FORMAT(att.check_time, '%Y-%m')) AS month_count
+        <include refid="participationFrom"/>
+        <include refid="participationWhere"/>
+          AND r.student_id IN
+        <foreach collection="studentIds" item="sid" open="(" separator="," close=")">
+            #{sid}
+        </foreach>
+        GROUP BY r.student_id
+    </select>
+
+    <select id="selectCohortTypeCounts"
+            resultType="com.xingong.activitymanage.student.dto.GrowthTypeCountDTO">
+        SELECT r.student_id AS student_id,
+               a.type_id AS type_id,
+               t.type_code AS type_code,
+               COALESCE(t.type_name, '未分类') AS type_name,
+               COUNT(DISTINCT a.id) AS activity_count
+        <include refid="participationFrom"/>
+        <include refid="participationWhere"/>
+          AND r.student_id IN
+        <foreach collection="studentIds" item="sid" open="(" separator="," close=")">
+            #{sid}
+        </foreach>
+        GROUP BY r.student_id, a.type_id, t.type_code, t.type_name
+        ORDER BY r.student_id, (a.type_id IS NULL), activity_count DESC, a.type_id
+    </select>
+
+</mapper>

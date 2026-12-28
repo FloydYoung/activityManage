@@ -1,5 +1,10 @@
 <template>
   <div v-loading="loading">
+    <PageHeader
+      title="我的画像"
+      description="汇总本人基础信息、兴趣与技能标签、历史参与统计及成长画像。"
+    />
+
     <!-- 基础信息 -->
     <el-card class="section" header="基础信息">
       <el-descriptions :column="3" border>
@@ -21,7 +26,7 @@
       <div class="tag-row">
         <span class="tag-label">兴趣</span>
         <template v-if="profile.interestTags && profile.interestTags.length">
-          <el-tag v-for="t in profile.interestTags" :key="'i' + t.id" class="tag-item">{{ t.tagName }}</el-tag>
+          <el-tag v-for="t in profile.interestTags" :key="'i' + t.id" class="tag-item">{{ t.categoryName ? t.categoryName + ' · ' : '' }}{{ t.tagName }}</el-tag>
         </template>
         <span v-else class="empty-text">暂未设置兴趣标签</span>
       </div>
@@ -29,7 +34,7 @@
         <span class="tag-label">技能</span>
         <template v-if="profile.skillTags && profile.skillTags.length">
           <el-tag v-for="t in profile.skillTags" :key="'s' + t.id" type="success" class="tag-item">
-            {{ t.tagName }}
+            {{ t.categoryName ? t.categoryName + ' · ' : '' }}{{ t.tagName }}
           </el-tag>
         </template>
         <span v-else class="empty-text">暂未设置技能标签</span>
@@ -82,6 +87,7 @@
 </template>
 
 <script setup>
+import PageHeader from '@/components/PageHeader.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMyProfile } from '@/api/studentProfile'
@@ -149,13 +155,13 @@ onMounted(loadData)
 .stat {
   text-align: center;
   padding: 12px 0;
-  background: #f7f8fa;
+  background: var(--brand-50);
   border-radius: 6px;
 }
 .stat-value {
   font-size: 24px;
   font-weight: 600;
-  color: #409eff;
+  color: var(--brand-700);
   line-height: 1.4;
 }
 .stat-label {

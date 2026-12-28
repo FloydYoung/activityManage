@@ -1,16 +1,23 @@
 package com.xingong.activitymanage.system.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.xingong.activitymanage.system.vo.OrganizationPath;
 
 /**
  * 专业新增/修改请求
  */
-public class MajorDTO {
+@JsonIgnoreProperties(value = {"organizationName", "organizationCode", "organizationType",
+        "collegeId", "collegeName", "departmentId", "departmentName"}, allowGetters = true)
+public class MajorDTO extends OrganizationPath {
 
     @NotBlank(message = "专业编码不能为空")
+    @Size(max = 50)
     private String majorCode;
 
     @NotBlank(message = "专业名称不能为空")
+    @Size(max = 100)
     private String majorName;
 
     public String getMajorCode() {

@@ -1,10 +1,11 @@
 <template>
   <div>
-    <!-- 导入课表 -->
+    <PageHeader
+      title="我的课表"
+      description="导入教务系统课表后，系统会在报名活动时提示时间冲突；重新导入会整体覆盖原有课表。"
+    />
+
     <el-card class="section">
-      <template #header>
-        <div class="header"><span>导入课表</span></div>
-      </template>
       <el-upload
         drag
         :show-file-list="false"
@@ -107,6 +108,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { importSchedule, getMySchedule, listImportErrors } from '@/api/schedule'
 
 const SECTION_COUNT = 12
@@ -269,7 +271,7 @@ onMounted(loadSchedule)
   font-size: 14px;
 }
 .upload-text em {
-  color: #409eff;
+  color: var(--brand-700);
   font-style: normal;
 }
 .upload-tip {
@@ -313,14 +315,14 @@ onMounted(loadSchedule)
 }
 .cell.course {
   padding: 4px;
-  background-color: #ecf5ff;
-  border-left: 3px solid #409eff;
+  background-color: var(--brand-50);
+  border-left: 3px solid var(--brand-700);
   overflow-y: auto;
 }
 .course-item + .course-item {
   margin-top: 4px;
   padding-top: 4px;
-  border-top: 1px dashed #b3d8ff;
+  border-top: 1px dashed var(--brand-100);
 }
 .course-name {
   font-size: 12px;

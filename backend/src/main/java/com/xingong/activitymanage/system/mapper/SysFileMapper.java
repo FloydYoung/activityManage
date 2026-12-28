@@ -13,6 +13,9 @@ public interface SysFileMapper {
 
     SysFile selectById(Long id);
 
+    /** 锁定文件行（FOR UPDATE），用于海报绑定/删除时的并发保护 */
+    SysFile selectByIdForUpdate(Long id);
+
     /** 删除文件记录（Phase 10 成果照片删除使用） */
     int deleteById(Long id);
 }

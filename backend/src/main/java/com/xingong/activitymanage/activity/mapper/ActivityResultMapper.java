@@ -16,6 +16,9 @@ public interface ActivityResultMapper {
 
     ActivityResult selectById(Long id);
 
+    /** 按文件ID查成果关联，用于受控文件访问 */
+    ActivityResult selectByFileId(Long fileId);
+
     List<ActivityResultVO> selectListByActivityId(Long activityId);
 
     int deleteById(Long id);

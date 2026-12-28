@@ -34,6 +34,9 @@
 }
 
 .profile-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: var(--fs-title);
   font-weight: 600;
   color: var(--color-text);
@@ -42,8 +45,26 @@
 
 .profile-meta {
   margin-top: var(--space-xs);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: var(--fs-caption);
   color: var(--color-text-muted);
+}
+
+.profile-clickable {
+  /* 点击反馈由 hover-class 提供，这里只标记可点击卡片 */
+}
+
+.profile-hover {
+  background-color: #f7fbf9;
+}
+
+.profile-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin-left: var(--space-sm);
 }
 
 .profile-role {
@@ -53,6 +74,14 @@
   background-color: var(--color-primary-light);
   color: var(--color-primary);
   font-size: var(--fs-tag);
+  white-space: nowrap;
+}
+
+.profile-arrow {
+  margin-left: var(--space-xs);
+  font-size: 40rpx;
+  line-height: 1;
+  color: var(--color-growth);
 }
 
 /* 分组 */
@@ -90,8 +119,33 @@
 }
 
 .row-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: var(--fs-body);
   color: var(--color-text);
+}
+
+.row-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin-left: var(--space-sm);
+}
+
+.row-badge {
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
+  margin-right: var(--space-xs);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-danger);
+  color: #ffffff;
+  font-size: var(--fs-tag);
+  line-height: 32rpx;
+  text-align: center;
 }
 
 .row-arrow {

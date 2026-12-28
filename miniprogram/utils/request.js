@@ -27,6 +27,16 @@ function redirectToLogin() {
   wx.reLaunch({ url: '/pages/login/index' })
 }
 
+/** 强制改密期间回到改密页（已在改密页/登录页时不重复跳转） */
+function redirectToPassword() {
+  const pages = getCurrentPages()
+  const current = pages.length ? pages[pages.length - 1].route : ''
+  if (current === 'pages/my/password/index' || current === 'pages/login/index') {
+    return
+  }
+  wx.reLaunch({ url: '/pages/my/password/index?first=1' })
+}
+
 function toast(message) {
   wx.showToast({ title: message || '请求失败', icon: 'none', duration: 2000 })
 }
@@ -70,8 +80,11 @@ function dispatch(statusCode, body, showError, resolve, reject) {
     }
     redirectToLogin()
   } else if (code === 403) {
-    // 无权限：仅提示，不退出登录
-    if (showError) {
+    // 无权限：仅提示，不退出登录；
+    // 但强制改密拦截必须回到改密页，避免用户停留在无法加载数据的业务页面。
+    if (data.message === '请先修改初始密码') {
+      redirectToPassword()
+    } else if (showError) {
       toast(err.message || '无权限访问')
     }
   } else {

@@ -26,3 +26,8 @@ logs/
 .vscode/
 .DS_Store
 Thumbs.db
+
+/backend/config/application-local.properties
+
+# Redis 本机持久化文件
+*.rdb

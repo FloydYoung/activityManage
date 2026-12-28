@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.notice.mapper.AnnouncementMapper">
+
+    <sql id="announcementColumns">
+        a.id, a.title, a.content, a.sender_id, a.target_scope,
+        a.target_ids AS target_ids_text, a.target_desc,
+        a.status, a.recipient_count AS stored_recipient_count, a.sent_at, a.create_time, a.update_time,
+        u.real_name AS sender_name,
+        (SELECT COUNT(*) FROM sys_notice n
+          WHERE n.biz_type = 'ANNOUNCEMENT' AND n.biz_id = a.id) AS recipient_count,
+        (SELECT COUNT(*) FROM sys_notice n
+          WHERE n.biz_type = 'ANNOUNCEMENT' AND n.biz_id = a.id AND n.read_status = 1) AS read_count
+    </sql>
+
+    <sql id="announcementWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND a.title LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="status != null">
+                AND a.status = #{status}
+            </if>
+        </where>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO announcement (title, content, sender_id, target_scope, target_ids, target_desc, status)
+        VALUES (#{title}, #{content}, #{senderId}, #{targetScope}, #{targetIds}, #{targetDesc}, #{status})
+    </insert>
+
+    <update id="updateDraft">
+        UPDATE announcement
+        SET title = #{title}, content = #{content}, target_scope = #{targetScope},
+            target_ids = #{targetIds}, target_desc = #{targetDesc}, update_time = NOW()
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <delete id="deleteDraft">
+        DELETE FROM announcement WHERE id = #{id} AND status = 0
+    </delete>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.notice.entity.Announcement">
+        SELECT id, title, content, sender_id, target_scope, target_ids, target_desc,
+               status, recipient_count, sent_at, create_time, update_time
+        FROM announcement
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.xingong.activitymanage.notice.entity.Announcement">
+        SELECT id, title, content, sender_id, target_scope, target_ids, target_desc,
+               status, recipient_count, sent_at, create_time, update_time
+        FROM announcement
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="selectPage" resultType="com.xingong.activitymanage.notice.vo.AnnouncementVO">
+        SELECT <include refid="announcementColumns"/>
+        FROM announcement a
+        INNER JOIN sys_user u ON u.id = a.sender_id
+        <include refid="announcementWhere"/>
+        ORDER BY a.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM announcement a
+        <include refid="announcementWhere"/>
+    </select>
+
+    <select id="selectDetail" resultType="com.xingong.activitymanage.notice.vo.AnnouncementVO">
+        SELECT <include refid="announcementColumns"/>
+        FROM announcement a
+        INNER JOIN sys_user u ON u.id = a.sender_id
+        WHERE a.id = #{id}
+    </select>
+
+    <update id="updateSent">
+        UPDATE announcement
+        SET status = 1, recipient_count = #{recipientCount}, sent_at = #{sentAt}, update_time = NOW()
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <select id="selectExistingTargetIds" resultType="long">
+        <choose>
+            <when test="scope == 'MAJOR'">
+                SELECT id FROM major WHERE id IN
+            </when>
+            <when test="scope == 'GRADE'">
+                SELECT id FROM grade WHERE id IN
+            </when>
+            <when test="scope == 'CLASS'">
+                SELECT id FROM student_class WHERE id IN
+            </when>
+            <otherwise>
+                SELECT id FROM student WHERE id IN
+            </otherwise>
+        </choose>
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectTargetNames" resultType="string">
+        <choose>
+            <when test="scope == 'MAJOR'">
+                SELECT major_name FROM major WHERE id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+                ORDER BY id
+            </when>
+            <when test="scope == 'GRADE'">
+                SELECT grade_name FROM grade WHERE id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+                ORDER BY id
+            </when>
+            <when test="scope == 'CLASS'">
+                SELECT class_name FROM student_class WHERE id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+                ORDER BY id
+            </when>
+            <otherwise>
+                SELECT CONCAT(u.real_name, '（', s.student_no, '）')
+                FROM student s INNER JOIN sys_user u ON u.id = s.user_id
+                WHERE s.id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+                ORDER BY s.id
+            </otherwise>
+        </choose>
+    </select>
+
+    <sql id="recipientFrom">
+        FROM sys_user u
+        INNER JOIN student s ON s.user_id = u.id
+        INNER JOIN global_builtin_assignment ur ON ur.user_id = u.id
+        INNER JOIN builtin_global_role r ON r.id = ur.role_id AND r.role_code = 'STUDENT'
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN grade g ON g.id = c.grade_id
+        INNER JOIN major m ON m.id = g.major_id
+        WHERE u.status = 1
+    </sql>
+
+    <sql id="recipientScopeWhere">
+        <choose>
+            <when test="scope == 'ALL'">
+            </when>
+            <when test="scope == 'MAJOR'">
+                AND g.major_id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <when test="scope == 'GRADE'">
+                AND g.id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <when test="scope == 'CLASS'">
+                AND s.class_id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>
+                AND s.id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectRecipientUserIds" resultType="long">
+        SELECT DISTINCT u.id
+        <include refid="recipientFrom"/>
+        <include refid="recipientScopeWhere"/>
+        ORDER BY u.id
+    </select>
+
+    <select id="selectRecipientSamples"
+            resultType="com.xingong.activitymanage.notice.vo.AnnouncementRecipientVO">
+        SELECT s.id AS student_id, s.student_no, u.real_name,
+               m.major_name, g.grade_name, c.class_name
+        <include refid="recipientFrom"/>
+        <include refid="recipientScopeWhere"/>
+        ORDER BY s.student_no, s.id
+        LIMIT #{limit}
+    </select>
+
+</mapper>

@@ -19,9 +19,17 @@ public interface AttendanceMapper {
 
     int insert(Attendance attendance);
 
+    /** 删除签到记录（授权修正错误签到） */
+    int deleteByRegistrationId(Long registrationId);
+
     List<AttendanceVO> selectAttendanceList(@Param("activityId") Long activityId,
                                             @Param("offset") int offset,
                                             @Param("pageSize") int pageSize);
+
+    /** 导出签到记录：按批次读取并补充活动名称 */
+    List<AttendanceVO> selectAttendanceListForExport(@Param("activityId") Long activityId,
+                                                     @Param("offset") int offset,
+                                                     @Param("pageSize") int pageSize);
 
     /** 统计活动已签到人数 */
     long countAttendance(Long activityId);

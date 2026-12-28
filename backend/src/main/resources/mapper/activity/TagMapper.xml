@@ -4,14 +4,20 @@
 <mapper namespace="com.xingong.activitymanage.activity.mapper.TagMapper">
 
     <select id="selectTagList" resultType="com.xingong.activitymanage.activity.vo.TagVO">
-        SELECT id, tag_name, tag_type
-        FROM tag
+        SELECT t.id, t.tag_name, t.tag_type, t.category_id, c.category_name,
+               c.sort_order AS category_sort_order, t.sort_order, t.status, t.review_status
+        FROM tag t
+        LEFT JOIN tag_category c ON c.id = t.category_id
         <where>
+            AND t.review_status = 1
             <if test="tagType != null">
-                AND tag_type = #{tagType}
+                AND t.tag_type = #{tagType}
+            </if>
+            <if test="status != null">
+                AND t.status = #{status}
             </if>
         </where>
-        ORDER BY id
+        ORDER BY t.tag_type, c.sort_order, t.sort_order, t.id
     </select>
 
 </mapper>

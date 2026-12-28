@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.ActivityOrganizationMapper">
+    <sql id="ids">
+        <foreach collection="ids" item="key" open="(" separator="," close=")">#{key}</foreach>
+    </sql>
+    <select id="links" resultType="com.xingong.activitymanage.activity.mapper.ActivityOrganizationMapper$Link">
+        SELECT ao.activity_id, ao.organization_id, o.org_name, ao.organization_role
+        FROM activity_organization ao JOIN organization o ON o.id = ao.organization_id
+        WHERE ao.activity_id IN <include refid="ids"/> ORDER BY ao.id
+    </select>
+    <select id="enabled" resultType="com.xingong.activitymanage.activity.mapper.ActivityOrganizationMapper$Option">
+        SELECT id, org_name, org_code, org_type FROM organization WHERE status = 1 ORDER BY parent_id, sort_order, id
+    </select>
+    <select id="lockEnabled" resultType="com.xingong.activitymanage.activity.mapper.ActivityOrganizationMapper$Option">
+        SELECT id, org_name, org_code, org_type FROM organization
+        WHERE status = 1 AND id IN <include refid="ids"/> ORDER BY id FOR SHARE
+    </select>
+    <insert id="insert">
+        INSERT INTO activity_organization(activity_id, organization_id, organization_role)
+        VALUES (#{activityId}, #{host}, 'HOST')
+        <foreach collection="undertaking" item="org">, (#{activityId}, #{org}, 'UNDERTAKING')</foreach>
+    </insert>
+    <delete id="remove">
+        DELETE FROM activity_organization WHERE activity_id = #{activityId}
+    </delete>
+
+    <!-- 全局负责人身份和组织内负责人授权必须同时有效，不依赖主要组织。 -->
+    <sql id="qualified">
+        FROM sys_user u
+        JOIN global_builtin_assignment ur ON ur.user_id = u.id
+        JOIN builtin_global_role r ON r.id = ur.role_id AND r.role_code = 'ACTIVITY_OWNER'
+        JOIN org_builtin_assignment g ON g.user_id = u.id AND g.role_id=(SELECT id FROM builtin_org_role WHERE role_code='ACTIVITY_OWNER') AND g.status = 1 AND (g.expires_at IS NULL OR g.expires_at > NOW())
+        JOIN sys_user_organization m ON m.user_id = g.user_id AND m.organization_id = g.organization_id AND m.status = 1
+        JOIN organization o ON o.id = m.organization_id AND o.status = 1
+        WHERE u.status = 1 AND o.id IN <include refid="ids"/>
+    </sql>
+    <select id="lockOwnerGrants" resultType="long">
+        SELECT o.id <include refid="qualified"/> AND u.id = #{ownerId} FOR SHARE
+    </select>
+    <select id="candidates" resultType="com.xingong.activitymanage.activity.vo.ActivityOwnerCandidateVO">
+        SELECT DISTINCT u.id, u.username, u.real_name <include refid="qualified"/>
+        <if test="keyword != null and keyword != ''">
+            AND (INSTR(u.real_name, #{keyword}) > 0 OR INSTR(u.username, #{keyword}) > 0)
+        </if>
+        ORDER BY u.real_name, u.id LIMIT 50
+    </select>
+</mapper>

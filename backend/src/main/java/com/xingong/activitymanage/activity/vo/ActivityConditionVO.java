@@ -23,6 +23,8 @@ public class ActivityConditionVO {
     private List<String> classNames;
     /** 与 skillIds 对应的技能标签名称，供展示 */
     private List<String> skillNames;
+    /** 已有技能条件标签明细（含 status），供条件编辑页保留已停用标签 */
+    private List<TagVO> skillTagDetails;
 
     public List<Long> getMajorIds() {
         return majorIds;
@@ -86,5 +88,13 @@ public class ActivityConditionVO {
 
     public void setSkillNames(List<String> skillNames) {
         this.skillNames = skillNames;
+    }
+
+    public List<TagVO> getSkillTagDetails() {
+        return skillTagDetails;
+    }
+
+    public void setSkillTagDetails(List<TagVO> skillTagDetails) {
+        this.skillTagDetails = skillTagDetails;
     }
 }

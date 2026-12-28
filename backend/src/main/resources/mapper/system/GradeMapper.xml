@@ -4,9 +4,11 @@
 <mapper namespace="com.xingong.activitymanage.system.mapper.GradeMapper">
 
     <select id="selectGradeList" resultType="com.xingong.activitymanage.system.vo.GradeVO">
-        SELECT g.id, g.major_id, g.grade_name, m.major_name
+        SELECT g.id, g.major_id, g.grade_name, m.major_name,
+        <include refid="com.xingong.activitymanage.system.mapper.MajorMapper.orgColumns"/>
         FROM grade g
         LEFT JOIN major m ON m.id = g.major_id
+        <include refid="com.xingong.activitymanage.system.mapper.MajorMapper.orgJoins"/>
         <where>
             <if test="majorId != null">AND g.major_id = #{majorId}</if>
         </where>
@@ -20,9 +22,11 @@
     </select>
 
     <select id="selectGradeById" resultType="com.xingong.activitymanage.system.vo.GradeVO">
-        SELECT g.id, g.major_id, g.grade_name, m.major_name
+        SELECT g.id, g.major_id, g.grade_name, m.major_name,
+        <include refid="com.xingong.activitymanage.system.mapper.MajorMapper.orgColumns"/>
         FROM grade g
         LEFT JOIN major m ON m.id = g.major_id
+        <include refid="com.xingong.activitymanage.system.mapper.MajorMapper.orgJoins"/>
         WHERE g.id = #{id}
     </select>
 

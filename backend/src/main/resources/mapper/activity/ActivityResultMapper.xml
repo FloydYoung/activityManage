@@ -14,6 +14,12 @@
         WHERE id = #{id}
     </select>
 
+    <select id="selectByFileId" resultType="com.xingong.activitymanage.activity.entity.ActivityResult">
+        SELECT id, activity_id, file_id, create_time
+        FROM activity_result
+        WHERE file_id = #{fileId}
+    </select>
+
     <select id="selectListByActivityId" resultType="com.xingong.activitymanage.activity.vo.ActivityResultVO">
         SELECT ar.id, ar.activity_id, ar.file_id, ar.create_time,
                f.original_name, f.url, f.content_type, f.file_size,

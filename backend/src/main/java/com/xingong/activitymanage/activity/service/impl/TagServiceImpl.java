@@ -21,6 +21,11 @@ public class TagServiceImpl implements TagService {
 
     @Override
     public List<TagVO> list(Integer tagType) {
-        return tagMapper.selectTagList(tagType);
+        return tagMapper.selectTagList(tagType, 1);
+    }
+
+    @Override
+    public List<TagVO> list(Integer tagType, Integer status) {
+        return tagMapper.selectTagList(tagType, status);
     }
 }

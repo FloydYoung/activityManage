@@ -1,13 +1,28 @@
 <view class="mine-page">
 
-  <!-- 个人信息卡片 -->
-  <view class="profile">
+  <!-- 学生信息卡片：学生可点击进入个人信息详情页 -->
+  <view
+    class="profile {{isStudent ? 'profile-clickable' : ''}}"
+    bindtap="onProfileCardTap"
+    hover-class="{{isStudent ? 'profile-hover' : 'none'}}"
+    hover-stay-time="80"
+  >
     <view class="profile-avatar">{{avatarChar}}</view>
     <view class="profile-main">
       <view class="profile-name">{{displayName}}</view>
-      <view class="profile-meta">{{username}}<text wx:if="{{userId}}"> · ID {{userId}}</text></view>
+      <view class="profile-meta" wx:if="{{studentNo}}">学号 {{studentNo}}</view>
+      <view class="profile-meta" wx:if="{{majorName || gradeName}}">
+        {{majorName}}<text wx:if="{{majorName && gradeName}}"> · </text><text wx:if="{{gradeName}}">{{gradeName}}</text>
+      </view>
+      <view class="profile-meta" wx:if="{{!studentNo && !majorName && !gradeName}}">
+        <text wx:if="{{profileLoading}}">正在加载学籍信息…</text>
+        <text wx:else>{{username}}<text wx:if="{{userId}}"> · ID {{userId}}</text></text>
+      </view>
     </view>
-    <view class="profile-role">{{roleText}}</view>
+    <view class="profile-right">
+      <view class="profile-role" wx:if="{{roleText}}">{{roleText}}</view>
+      <view class="profile-arrow" wx:if="{{isStudent}}">›</view>
+    </view>
   </view>
 
   <!-- 分组入口 -->
@@ -24,7 +39,13 @@
         hover-stay-time="80"
       >
         <text class="row-text">{{item.title}}</text>
-        <text class="row-arrow">›</text>
+        <view class="row-right">
+          <text
+            class="row-badge"
+            wx:if="{{item.key === 'notice' && noticeUnread}}"
+          >{{noticeUnread > 99 ? '99+' : noticeUnread}}</text>
+          <text class="row-arrow">›</text>
+        </view>
       </view>
     </view>
   </view>

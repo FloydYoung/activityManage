@@ -112,9 +112,9 @@ class StudentProfileTest {
                 + "success_count, fail_count) VALUES(?,?,1,1,1,0)", studentId, fileId);
         Long importId = jdbcTemplate.queryForObject("SELECT MAX(id) FROM schedule_import", Long.class);
         importIds.add(importId);
-        jdbcTemplate.update("INSERT INTO schedule_course(student_id, import_id, course_name, weekday, "
-                + "start_section, end_section, start_week, end_week, week_type) VALUES(?,?,'测试课程',1,1,2,1,16,0)",
-                studentId, importId);
+        jdbcTemplate.update("INSERT INTO schedule_course(import_id, course_name, weekday, "
+                + "start_section, end_section, start_week, end_week, week_type) VALUES(?,'测试课程',1,1,2,1,16,0)",
+                importId);
     }
 
     private void addTag(long studentId, long tagId) {
@@ -143,7 +143,7 @@ class StudentProfileTest {
         }
         for (long sid : studentIds) {
             jdbcTemplate.update("DELETE FROM student_tag WHERE student_id=?", sid);
-            jdbcTemplate.update("DELETE FROM schedule_course WHERE student_id=?", sid);
+            jdbcTemplate.update("DELETE FROM schedule_course WHERE import_id IN (SELECT id FROM schedule_import WHERE student_id=?)", sid);
             jdbcTemplate.update("DELETE FROM schedule_import WHERE student_id=?", sid);
             jdbcTemplate.update("DELETE FROM student WHERE id=?", sid);
         }

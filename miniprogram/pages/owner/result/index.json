@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "成果管理",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "empty-state": "/components/empty-state/index"
+  }
+}

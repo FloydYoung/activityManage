@@ -45,7 +45,16 @@ public interface SysUserMapper {
 
     int updatePassword(@Param("id") Long id, @Param("password") String password);
 
+    /** 查询首次登录强制改密状态（1=需要，0=不需要） */
+    Integer selectMustChangePassword(@Param("id") Long id);
+
+    int updateMustChangePassword(@Param("id") Long id, @Param("value") int value);
+
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+
+    Long lockForRoleChange(Long id);
+
+    boolean hasOrganizationMemberships(Long id);
 
     int deleteById(Long id);
 
