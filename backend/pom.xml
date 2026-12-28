@@ -15,7 +15,7 @@
     <artifactId>activity-manage-backend</artifactId>
     <version>1.0.0</version>
     <name>activity-manage-backend</name>
-    <description>信工学院活动综合管理系统后端</description>
+    <description>高校学生活动管理系统后端</description>
 
     <properties>
         <java.version>17</java.version>

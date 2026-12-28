@@ -2,6 +2,7 @@ package com.xingong.activitymanage.activity.mapper;
 
 import com.xingong.activitymanage.activity.vo.TagVO;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
@@ -11,6 +12,6 @@ import java.util.List;
 @Mapper
 public interface TagMapper {
 
-    /** tagType 为空时查全部 */
-    List<TagVO> selectTagList(Integer tagType);
+    /** tagType/status 为空时不过滤 */
+    List<TagVO> selectTagList(@Param("tagType") Integer tagType, @Param("status") Integer status);
 }

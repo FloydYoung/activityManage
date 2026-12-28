@@ -1,0 +1,186 @@
+<view class="page owner-att-page">
+
+  <block wx:if="{{forbidden}}">
+    <empty-state text="无权访问签到管理" hint="该功能仅对活动负责人开放" />
+  </block>
+
+  <block wx:else>
+    <view class="state-text" wx:if="{{loading && !firstLoaded}}">正在加载…</view>
+
+    <block wx:elif="{{activityError}}">
+      <empty-state text="{{activityError}}" hint="点击下方按钮重新加载" />
+      <view class="retry-btn" bindtap="onRetry">重新加载</view>
+    </block>
+
+    <block wx:elif="{{firstLoaded && !activities.length}}">
+      <empty-state text="暂无可管理的活动" hint="你成为活动负责人后，活动会出现在这里" />
+    </block>
+
+    <block wx:else>
+      <view class="filter-card">
+        <view class="activity-row">
+          <view class="activity-label">当前活动</view>
+          <picker
+            class="activity-picker"
+            mode="selector"
+            range="{{activities}}"
+            range-key="label"
+            value="{{activityIndex}}"
+            bindchange="onActivityChange"
+          >
+            <view class="activity-value">
+              <text class="activity-name ellipsis">{{activityName || '请选择活动'}}</text>
+              <text class="activity-arrow">›</text>
+            </view>
+          </picker>
+        </view>
+        <view class="activity-meta" wx:if="{{activityMeta}}">{{activityMeta}}</view>
+
+        <scroll-view class="status-bar" scroll-x="{{true}}">
+          <view
+            class="status-chip {{activeAttendance === item.key ? 'status-chip-active' : ''}}"
+            wx:for="{{attendanceTabs}}"
+            wx:key="key"
+            data-key="{{item.key}}"
+            bindtap="onAttendanceTab"
+          >{{item.label}}</view>
+        </scroll-view>
+
+        <view class="search-row">
+          <view class="search-box">
+            <view class="search-icon"></view>
+            <input
+              class="search-input"
+              type="text"
+              value="{{keyword}}"
+              placeholder="搜索学生姓名 / 学号"
+              placeholder-class="search-placeholder"
+              confirm-type="search"
+              bindinput="onKeywordInput"
+              bindconfirm="onKeywordConfirm"
+            />
+            <view class="search-clear" wx:if="{{keyword}}" bindtap="onClearKeyword">✕</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="stats-card">
+        <view class="stats-head">
+          <text class="stats-title">签到概览</text>
+          <text class="stats-retry" wx:if="{{statsError}}" bindtap="onRetryStats">重新加载</text>
+        </view>
+        <view class="stats-loading" wx:if="{{statsLoading}}">统计加载中…</view>
+        <view class="stats-error" wx:elif="{{statsError}}">{{statsError}}</view>
+        <view class="stats-row" wx:else>
+          <view class="stat-item">
+            <view class="stat-value">{{stats.registered}}</view>
+            <view class="stat-label">有效报名</view>
+          </view>
+          <view class="stat-item">
+            <view class="stat-value stat-value-success">{{stats.signed}}</view>
+            <view class="stat-label">已签到</view>
+          </view>
+          <view class="stat-item">
+            <view class="stat-value stat-value-warning">{{stats.unsigned}}</view>
+            <view class="stat-label">未签到</view>
+          </view>
+          <view class="stat-item">
+            <view class="stat-value">{{rateText}}</view>
+            <view class="stat-label">签到率</view>
+          </view>
+        </view>
+        <view class="scope-note">{{scopeNote}}</view>
+        <view class="scope-note">统计口径：有效报名（status=1）；未签到 = 有效报名 - 已签到；已签到按报名记录去重。</view>
+      </view>
+
+      <view class="list-head" wx:if="{{firstLoaded && list.length}}">
+        <text>签到名单</text>
+        <text class="list-count">共 {{total}} 人</text>
+      </view>
+
+      <view class="state-text" wx:if="{{loading && !list.length && !errorMessage}}">正在加载签到名单…</view>
+
+      <block wx:elif="{{errorMessage && !list.length}}">
+        <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+        <view class="retry-btn" bindtap="onRetry">重新加载</view>
+      </block>
+
+      <empty-state
+        wx:elif="{{firstLoaded && !list.length}}"
+        text="{{keyword ? '没有找到匹配学生' : (activeAttendance === '0' ? '该活动暂无未签到学生' : (activeAttendance === '1' ? '该活动暂无已签到学生' : '该活动暂无有效报名'))}}"
+        hint="换一个状态或关键词试试"
+      />
+
+      <block wx:else>
+        <view class="att-card" wx:for="{{list}}" wx:key="registrationId">
+          <view class="att-head">
+            <view class="att-student">
+              <text class="att-name">{{item.studentName}}</text>
+              <text class="att-no">{{item.studentNo}}</text>
+            </view>
+            <text class="{{item.checkinClass}}">{{item.checkinText}}</text>
+          </view>
+
+          <view class="att-meta ellipsis">{{item.majorClassText}}</view>
+          <view class="att-meta">报名时间：{{item.registerTimeText}}</view>
+          <view class="att-meta" wx:if="{{item.signed}}">签到时间：{{item.checkTimeText}}</view>
+
+          <view class="att-action" wx:if="{{!item.signed}}">
+            <button
+              class="btn-primary att-btn"
+              data-id="{{item.registrationId}}"
+              disabled="{{signingId !== null}}"
+              loading="{{signingId === item.registrationId}}"
+              bindtap="onSignTap"
+            >签到</button>
+          </view>
+          <view class="att-action" wx:elif="{{item.canRevoke}}">
+            <button
+              class="btn-ghost att-btn att-revoke"
+              data-id="{{item.registrationId}}"
+              disabled="{{revokeLoading}}"
+              loading="{{revokeLoading}}"
+              bindtap="openRevokeSignIn"
+            >撤销签到</button>
+          </view>
+        </view>
+
+        <view class="list-footer" wx:if="{{list.length}}">
+          <text wx:if="{{loading}}">加载中…</text>
+          <text wx:elif="{{footerError}}" class="footer-retry" bindtap="onFooterRetry">加载失败，点击重试</text>
+          <text wx:elif="{{finished}}" class="footer-end">没有更多啦～</text>
+          <text wx:else>上拉加载更多</text>
+        </view>
+      </block>
+    </block>
+  </block>
+
+  <!-- 撤销签到：二次确认 + 原因必填（后端要求非空并写入操作日志） -->
+  <view class="modal-mask" wx:if="{{revokeVisible}}" bindtap="closeRevoke" catchtouchmove="noop">
+    <view class="revoke-dialog" catchtap="noop">
+      <view class="revoke-head">
+        <text class="revoke-title">撤销签到</text>
+        <text class="revoke-close" bindtap="closeRevoke">✕</text>
+      </view>
+      <view class="revoke-student">{{revokeTarget.studentName}} · {{revokeTarget.studentNo}}</view>
+      <view class="revoke-warning">
+        撤销后该学生将恢复为未签到，签到人数和签到率会同步变化；操作会写入变更日志。
+      </view>
+      <textarea
+        class="revoke-input"
+        value="{{revokeReason}}"
+        maxlength="-1"
+        placeholder="请填写撤销原因（必填）"
+        placeholder-class="revoke-placeholder"
+        bindinput="onRevokeReasonInput"
+        disabled="{{revokeLoading}}"
+      />
+      <view class="revoke-tip">撤销是否成功以服务端校验结果为准；失败时签到记录保持原状态。</view>
+      <view class="revoke-actions">
+        <button class="btn-ghost revoke-btn" disabled="{{revokeLoading}}" bindtap="closeRevoke">返回</button>
+        <button class="btn-primary revoke-btn" disabled="{{revokeLoading}}" loading="{{revokeLoading}}" bindtap="submitRevoke">确认撤销</button>
+      </view>
+    </view>
+  </view>
+
+</view>

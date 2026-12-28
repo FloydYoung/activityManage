@@ -1,5 +1,12 @@
 <template>
   <div>
+    <PageHeader title="用户账号" description="维护登录账号和账号状态，点击姓名可查看角色与授权记录。">
+      <template #actions>
+        <el-button type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
+      </template>
+    </PageHeader>
+
+    <div class="page-stack">
     <!-- 筛选栏 -->
     <el-card class="filter-card">
       <el-form :inline="true" :model="query" @submit.prevent>
@@ -15,7 +22,7 @@
             <el-option label="停用" :value="0" />
           </el-select>
         </el-form-item>
-        <el-form-item label="角色">
+        <el-form-item label="全局角色">
           <el-select v-model="query.roleId" placeholder="全部" clearable style="width:150px">
             <el-option v-for="r in roles" :key="r.id" :label="r.roleName" :value="r.id" />
           </el-select>
@@ -23,9 +30,6 @@
         <el-form-item>
           <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-        <el-form-item style="float:right">
-          <el-button type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
         </el-form-item>
       </el-form>
     </el-card>
@@ -35,11 +39,15 @@
       <el-table v-loading="loading" :data="rows" border stripe>
         <el-table-column prop="id" label="ID" width="70" align="center" />
         <el-table-column prop="username" label="用户名" min-width="110" />
-        <el-table-column prop="realName" label="姓名" min-width="100" />
-        <el-table-column label="角色" min-width="190">
+        <el-table-column label="姓名" min-width="100">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="detailUser = row">{{ row.realName || '查看详情' }}</el-button>
+          </template>
+        </el-table-column>
+        <el-table-column label="内置系统角色" min-width="190">
           <template #default="{ row }">
             <template v-if="row.roles && row.roles.length">
-              <el-tag v-for="r in row.roles" :key="r.id" size="small" style="margin-right:4px">{{ r.roleName }}</el-tag>
+              <el-tag v-for="r in row.roles" :key="r.id" size="small" style="margin-right:4px">{{ r.roleCode==='ADMIN'?'平台系统管理员':r.roleName }}</el-tag>
             </template>
             <span v-else>—</span>
           </template>
@@ -50,20 +58,21 @@
         <el-table-column label="邮箱" min-width="150">
           <template #default="{ row }">{{ row.email || '—' }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="80" align="center">
+        <el-table-column label="状态" width="120" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="330" align="center" fixed="right">
+        <el-table-column label="操作" width="270" align="center" fixed="right">
           <template #default="{ row }">
             <el-button size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button size="small" @click="openAssignRole(row)">分配角色</el-button>
+
+
             <el-button size="small" @click="openResetPwd(row)">重置密码</el-button>
-            <el-button size="small" :type="row.status === 1 ? 'warning' : 'success'" @click="handleToggleStatus(row)">
+            <el-button size="small" plain :type="row.status === 1 ? 'warning' : 'success'" @click="handleToggleStatus(row)">
               {{ row.status === 1 ? '停用' : '启用' }}
             </el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button size="small" type="danger" plain @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -80,6 +89,9 @@
         />
       </div>
     </el-card>
+    </div>
+
+    <UserAccessDetail v-if="detailUser" :user="detailUser" @close="detailUser = null" />
 
     <!-- 新增用户 -->
     <el-dialog v-model="createVisible" title="新增用户" width="520px" destroy-on-close>
@@ -98,11 +110,6 @@
         </el-form-item>
         <el-form-item label="邮箱">
           <el-input v-model="createForm.email" placeholder="邮箱" maxlength="100" />
-        </el-form-item>
-        <el-form-item label="角色">
-          <el-select v-model="createForm.roleIds" multiple placeholder="可留空，稍后单独分配" style="width:100%">
-            <el-option v-for="r in roles" :key="r.id" :label="r.roleName" :value="r.id" />
-          </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -133,24 +140,6 @@
       </template>
     </el-dialog>
 
-    <!-- 分配角色 -->
-    <el-dialog v-model="assignVisible" title="分配角色" width="460px" destroy-on-close>
-      <el-form ref="assignFormRef" :model="assignForm" :rules="assignRules" label-width="90px">
-        <el-form-item label="用户名">
-          <span>{{ assignForm.username }}</span>
-        </el-form-item>
-        <el-form-item label="角色" prop="roleIds">
-          <el-select v-model="assignForm.roleIds" multiple placeholder="请选择角色" style="width:100%">
-            <el-option v-for="r in roles" :key="r.id" :label="r.roleName" :value="r.id" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="assignVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitAssign">确定</el-button>
-      </template>
-    </el-dialog>
-
     <!-- 重置密码 -->
     <el-dialog v-model="resetVisible" title="重置密码" width="440px" destroy-on-close>
       <el-form ref="resetFormRef" :model="resetForm" :rules="resetRules" label-width="90px">
@@ -171,11 +160,14 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import UserAccessDetail from './UserAccessDetail.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh, Plus } from '@element-plus/icons-vue'
-import { pageUser, addUser, updateUser, updateUserStatus, resetUserPassword, getUserRoles, assignUserRoles, deleteUser } from '@/api/user'
+import PageHeader from '@/components/PageHeader.vue'
+import { pageUser, addUser, updateUser, updateUserStatus, resetUserPassword, deleteUser } from '@/api/user'
 import { listRoles } from '@/api/role'
 
+const detailUser = ref(null)
 const loading = ref(false)
 const submitting = ref(false)
 const rows = ref([])
@@ -196,7 +188,9 @@ async function loadData() {
 }
 
 async function loadRoles() {
-  roles.value = await listRoles()
+  const allRoles = await listRoles()
+  roles.value = allRoles.filter(r => ['ADMIN','ACTIVITY_OWNER','STUDENT'].includes(r.roleCode))
+    .map(r=>r.roleCode==='ADMIN'?{...r,roleName:'平台系统管理员'}:r)
 }
 
 function handleSearch() {
@@ -216,7 +210,7 @@ function handleReset() {
 // ---------- 新增 ----------
 const createVisible = ref(false)
 const createFormRef = ref()
-const createForm = reactive({ username: '', password: '', realName: '', phone: '', email: '', roleIds: [] })
+const createForm = reactive({ username: '', password: '', realName: '', phone: '', email: '' })
 const createRules = {
   username: [{ required: true, message: '请输入登录账号', trigger: 'blur' }],
   password: [
@@ -227,7 +221,7 @@ const createRules = {
 }
 
 function openCreate() {
-  Object.assign(createForm, { username: '', password: '', realName: '', phone: '', email: '', roleIds: [] })
+  Object.assign(createForm, { username: '', password: '', realName: '', phone: '', email: '' })
   createVisible.value = true
 }
 
@@ -274,46 +268,6 @@ async function submitEdit() {
     await updateUser(editForm.id, { realName: editForm.realName, phone: editForm.phone, email: editForm.email })
     ElMessage.success('修改成功')
     editVisible.value = false
-    loadData()
-  } catch (e) {
-    // 拦截器已提示
-  } finally {
-    submitting.value = false
-  }
-}
-
-// ---------- 分配角色 ----------
-const assignVisible = ref(false)
-const assignFormRef = ref()
-const assignForm = reactive({ id: null, username: '', roleIds: [] })
-const assignRules = {
-  roleIds: [{ required: true, type: 'array', min: 1, message: '请至少选择一个角色', trigger: 'change' }]
-}
-
-async function openAssignRole(row) {
-  assignForm.id = row.id
-  assignForm.username = row.username
-  assignForm.roleIds = []
-  assignVisible.value = true
-  try {
-    const currentRoles = await getUserRoles(row.id)
-    assignForm.roleIds = currentRoles.map((r) => r.id)
-  } catch (e) {
-    // 拦截器已提示
-  }
-}
-
-async function submitAssign() {
-  try {
-    await assignFormRef.value.validate()
-  } catch (e) {
-    return
-  }
-  submitting.value = true
-  try {
-    await assignUserRoles(assignForm.id, assignForm.roleIds)
-    ElMessage.success('角色分配成功')
-    assignVisible.value = false
     loadData()
   } catch (e) {
     // 拦截器已提示

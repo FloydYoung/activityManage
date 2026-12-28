@@ -1,0 +1,52 @@
+<view class="page login-page">
+
+  <!-- 品牌区 -->
+  <view class="brand">
+    <image class="brand-logo" src="/assets/branding/campus-activities.svg" mode="aspectFit" />
+    <view class="brand-name">高校学生活动管理系统</view>
+    <view class="brand-sub">{{envName}} · 学生 / 活动负责人端</view>
+  </view>
+
+  <!-- 账号密码登录 -->
+  <view class="card">
+    <view class="card-heading">账号登录</view>
+    <view class="tip">使用学生账号与密码登录。首次登录会自动完成微信绑定，之后无需重复绑定。</view>
+
+    <view class="field">
+      <text class="field-label">账号</text>
+      <input
+        class="field-input"
+        type="text"
+        maxlength="50"
+        placeholder="请输入学生账号"
+        placeholder-class="field-placeholder"
+        value="{{username}}"
+        bindinput="onUsernameInput"
+      />
+    </view>
+
+    <view class="field">
+      <text class="field-label">密码</text>
+      <input
+        class="field-input"
+        password="true"
+        maxlength="50"
+        confirm-type="done"
+        placeholder="请输入密码"
+        placeholder-class="field-placeholder"
+        value="{{password}}"
+        bindinput="onPasswordInput"
+        bindconfirm="onLogin"
+      />
+    </view>
+
+    <button
+      class="btn-primary btn-block"
+      loading="{{loading}}"
+      disabled="{{loading}}"
+      bindtap="onLogin"
+    >{{loading ? '登录中…' : '登录'}}</button>
+  </view>
+
+  <view class="error" wx:if="{{errorMessage}}">{{errorMessage}}</view>
+</view>

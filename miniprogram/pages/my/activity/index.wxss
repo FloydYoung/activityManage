@@ -1,0 +1,126 @@
+/* ---------- 活动类型筛选 ---------- */
+.type-bar {
+  width: 100%;
+  white-space: nowrap;
+  margin-bottom: var(--space-md);
+}
+
+.type-chip {
+  display: inline-block;
+  padding: 0 var(--space-md);
+  height: 60rpx;
+  line-height: 60rpx;
+  margin-right: var(--space-sm);
+  border-radius: var(--radius-pill);
+  border: 2rpx solid var(--color-border);
+  background-color: var(--color-card);
+  color: var(--color-text-sub);
+  font-size: var(--fs-caption);
+}
+
+.type-chip-active {
+  border-color: var(--color-primary-border);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.state-text {
+  padding: var(--space-2xl) 0;
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.retry-btn {
+  margin: 0 auto;
+  width: 240rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 2rpx solid var(--color-primary-border);
+  color: var(--color-primary);
+  font-size: var(--fs-body);
+}
+
+.count-text {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-sm);
+}
+
+/* ---------- 记录卡片 ---------- */
+.record-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.record-title {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.record-time {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-caption);
+  color: var(--color-text-sub);
+}
+
+.record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 2rpx solid var(--color-divider);
+}
+
+.record-meta-item {
+  display: flex;
+  align-items: center;
+  margin-right: var(--space-lg);
+}
+
+.record-meta-label {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+  margin-right: var(--space-xs);
+}
+
+.record-meta-value {
+  font-size: var(--fs-caption);
+  color: var(--color-text-sub);
+}
+
+.record-footer {
+  margin-top: var(--space-md);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.record-btn {
+  padding: 0 var(--space-lg);
+  height: 64rpx;
+  line-height: 64rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  color: #ffffff;
+  font-size: var(--fs-caption);
+}
+
+.list-footer {
+  padding: var(--space-lg) 0;
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.footer-retry {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-md);
+  color: var(--color-primary);
+}

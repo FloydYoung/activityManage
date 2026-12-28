@@ -1,0 +1,36 @@
+USE activity_manage;
+CREATE TABLE IF NOT EXISTS activity_supplier (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, org_id BIGINT NOT NULL, profile JSON NOT NULL, enabled TINYINT NOT NULL,
+ FOREIGN KEY(org_id) REFERENCES organization(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS activity_expense (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, fund_id BIGINT NOT NULL, kind ENUM('PURCHASE','CLAIM','INVOICE','CLOSE') NOT NULL,
+ creator BIGINT NOT NULL, stage VARCHAR(32) NOT NULL, revision INT NOT NULL DEFAULT 1,
+ requested DECIMAL(18,2) NOT NULL, approved DECIMAL(18,2) NOT NULL DEFAULT 0, actual DECIMAL(18,2) NOT NULL DEFAULT 0,
+ form JSON NOT NULL, execution JSON, file_id BIGINT, previous_id BIGINT UNIQUE,
+ invoice_key VARCHAR(120) UNIQUE, closed_fund BIGINT GENERATED ALWAYS AS (IF(kind='CLOSE',fund_id,NULL)) STORED UNIQUE,
+ created DATETIME DEFAULT CURRENT_TIMESTAMP, updated DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(fund_id) REFERENCES activity_fund_application(id), FOREIGN KEY(creator) REFERENCES sys_user(id),
+ FOREIGN KEY(file_id) REFERENCES sys_file(id), FOREIGN KEY(previous_id) REFERENCES activity_expense(id),
+ CHECK(requested>=0 AND approved>=0 AND actual>=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS activity_expense_step (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, doc BIGINT NOT NULL, org_id BIGINT NOT NULL, title VARCHAR(100) NOT NULL,
+ stage VARCHAR(20) NOT NULL, actor BIGINT, opinion VARCHAR(1000), amount DECIMAL(18,2), handled DATETIME,
+ FOREIGN KEY(doc) REFERENCES activity_expense(id), FOREIGN KEY(org_id) REFERENCES organization(id), FOREIGN KEY(actor) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS activity_invoice_link (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, claim_id BIGINT NOT NULL, invoice_id BIGINT NOT NULL, purchase_id BIGINT NOT NULL,
+ line_no INT NOT NULL, requested DECIMAL(18,2) NOT NULL, reserved DECIMAL(18,2) NOT NULL, settled DECIMAL(18,2) NOT NULL DEFAULT 0,
+ FOREIGN KEY(claim_id) REFERENCES activity_expense(id), FOREIGN KEY(invoice_id) REFERENCES activity_expense(id),
+ FOREIGN KEY(purchase_id) REFERENCES activity_expense(id), CHECK(requested>=reserved AND reserved>=settled AND settled>=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS activity_expense_payment (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, doc BIGINT NOT NULL, actor BIGINT NOT NULL, voucher VARCHAR(100) NOT NULL UNIQUE,
+ amount DECIMAL(18,2) NOT NULL, paid_date DATE NOT NULL, method VARCHAR(100) NOT NULL, created DATETIME DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(doc) REFERENCES activity_expense(id), FOREIGN KEY(actor) REFERENCES sys_user(id), CHECK(amount>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

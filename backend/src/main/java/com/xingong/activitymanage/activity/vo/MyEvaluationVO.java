@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
  * 本人评价响应对象（当前登录学生针对某活动的评价）
  */
 public class MyEvaluationVO {
+    public String restriction;
 
     private Long activityId;
     private Integer rating;

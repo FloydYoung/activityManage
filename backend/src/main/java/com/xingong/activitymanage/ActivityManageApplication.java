@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServic
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * 信工学院活动综合管理系统 - 后端启动类
+ * 高校学生活动管理系统 - 后端启动类
  *
  * 排除 UserDetailsService 自动配置：本系统登录采用自研 JWT + BCrypt 手动校验，
  * 不使用 Spring Security 默认的 InMemoryUserDetailsManager，故无需生成默认密码。

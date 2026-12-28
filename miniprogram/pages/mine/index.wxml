@@ -1,0 +1,53 @@
+<view class="mine-page">
+
+  <!-- 学生信息卡片：学生可点击进入个人信息详情页 -->
+  <view
+    class="profile {{isStudent ? 'profile-clickable' : ''}}"
+    bindtap="onProfileCardTap"
+    hover-class="{{isStudent ? 'profile-hover' : 'none'}}"
+    hover-stay-time="80"
+  >
+    <view class="profile-avatar">{{avatarChar}}</view>
+    <view class="profile-main">
+      <view class="profile-name">{{displayName}}</view>
+      <view class="profile-meta" wx:if="{{studentNo}}">学号 {{studentNo}}</view>
+      <view class="profile-meta" wx:if="{{majorName || gradeName}}">
+        {{majorName}}<text wx:if="{{majorName && gradeName}}"> · </text><text wx:if="{{gradeName}}">{{gradeName}}</text>
+      </view>
+      <view class="profile-meta" wx:if="{{!studentNo && !majorName && !gradeName}}">
+        <text wx:if="{{profileLoading}}">正在加载学籍信息…</text>
+        <text wx:else>{{username}}<text wx:if="{{userId}}"> · ID {{userId}}</text></text>
+      </view>
+    </view>
+    <view class="profile-right">
+      <view class="profile-role" wx:if="{{roleText}}">{{roleText}}</view>
+      <view class="profile-arrow" wx:if="{{isStudent}}">›</view>
+    </view>
+  </view>
+
+  <!-- 分组入口 -->
+  <view class="group" wx:for="{{groups}}" wx:key="key" wx:for-item="group">
+    <view class="group-title">{{group.title}}</view>
+    <view class="group-body">
+      <view
+        class="row {{item.danger ? 'row-danger' : ''}}"
+        wx:for="{{group.items}}"
+        wx:key="key"
+        data-key="{{item.key}}"
+        bindtap="onItemTap"
+        hover-class="row-hover"
+        hover-stay-time="80"
+      >
+        <text class="row-text">{{item.title}}</text>
+        <view class="row-right">
+          <text
+            class="row-badge"
+            wx:if="{{item.key === 'notice' && noticeUnread}}"
+          >{{noticeUnread > 99 ? '99+' : noticeUnread}}</text>
+          <text class="row-arrow">›</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+</view>

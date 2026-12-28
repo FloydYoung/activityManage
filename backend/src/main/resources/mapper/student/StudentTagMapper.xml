@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.student.mapper.StudentTagMapper">
+
+    <!-- 学生标签：关联 tag 表以按 tag_type 区分兴趣/技能（student_tag 表结构不变） -->
+    <select id="selectTagsByStudentId" resultType="com.xingong.activitymanage.activity.vo.TagVO">
+        SELECT t.id, t.tag_name, t.tag_type, t.category_id, c.category_name,
+               c.sort_order AS category_sort_order, t.sort_order, t.status, t.review_status
+        FROM student_tag st
+        INNER JOIN tag t ON t.id = st.tag_id
+        LEFT JOIN tag_category c ON c.id = t.category_id
+        WHERE st.student_id = #{studentId}
+        <if test="tagType != null">
+            AND t.tag_type = #{tagType}
+        </if>
+        ORDER BY t.tag_type, c.sort_order, t.sort_order, t.id
+    </select>
+
+    <select id="selectTagIdsByStudentId" resultType="long">
+        SELECT st.tag_id
+        FROM student_tag st
+        INNER JOIN tag t ON t.id = st.tag_id
+        WHERE st.student_id = #{studentId}
+        <if test="tagType != null">
+            AND t.tag_type = #{tagType}
+        </if>
+        ORDER BY st.tag_id
+    </select>
+
+    <!-- 写入前校验：返回确实存在且类型匹配的标签ID -->
+    <select id="selectValidTagIds" resultType="long">
+        SELECT id FROM tag
+        WHERE tag_type = #{tagType}
+        AND id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <!-- 新增标签校验：必须是启用状态；已关联的停用标签不在此列（允许保留/移除） -->
+    <select id="selectEnabledTagIds" resultType="long">
+        SELECT id FROM tag
+        WHERE tag_type = #{tagType} AND status = 1 AND review_status = 1
+        AND id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+
+    <!-- 只删该类型的关联：关系表无类型列，需 JOIN tag 才能区分 -->
+    <delete id="deleteByStudentIdAndTagType">
+        DELETE st FROM student_tag st
+        INNER JOIN tag t ON t.id = st.tag_id
+        WHERE st.student_id = #{studentId} AND t.tag_type = #{tagType}
+    </delete>
+
+    <insert id="insertBatch">
+        INSERT INTO student_tag (student_id, tag_id) VALUES
+        <foreach collection="tagIds" item="item" separator=",">
+            (#{studentId}, #{item})
+        </foreach>
+    </insert>
+
+    <select id="countAssociation" resultType="long">
+        SELECT COUNT(*) FROM student_tag
+        WHERE student_id = #{studentId} AND tag_id = #{tagId}
+    </select>
+
+    <insert id="insertAssociationIgnore">
+        INSERT IGNORE INTO student_tag (student_id, tag_id) VALUES (#{studentId}, #{tagId})
+    </insert>
+
+    <select id="selectTagsByIds" resultType="com.xingong.activitymanage.activity.vo.TagVO">
+        SELECT t.id, t.tag_name, t.tag_type, t.category_id, c.category_name,
+               c.sort_order AS category_sort_order, t.sort_order, t.status, t.review_status
+        FROM tag t
+        LEFT JOIN tag_category c ON c.id = t.category_id
+        WHERE t.id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">#{item}</foreach>
+        ORDER BY t.tag_type, c.sort_order, t.sort_order, t.id
+    </select>
+
+</mapper>

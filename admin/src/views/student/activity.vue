@@ -1,5 +1,11 @@
 <template>
   <div>
+    <PageHeader
+      title="我的活动"
+      description="查看本人报名过的活动及当前报名状态；待确认报名需要在截止前确认是否继续参加。"
+    />
+
+    <div class="page-stack">
     <!-- 筛选栏 -->
     <el-card class="filter-card">
       <el-form :inline="true" :model="query" @submit.prevent>
@@ -13,8 +19,12 @@
         </el-form-item>
         <el-form-item label="报名状态">
           <el-select v-model="query.status" placeholder="全部" clearable style="width:120px">
-            <el-option label="已报名" :value="1" />
-            <el-option label="已取消" :value="0" />
+            <el-option
+              v-for="item in registrationStatusOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -37,8 +47,8 @@
         </el-table-column>
         <el-table-column label="报名状态" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.registrationStatus === 1 ? 'success' : 'info'">
-              {{ row.registrationStatus === 1 ? '已报名' : '已取消' }}
+            <el-tag :type="registrationStatusTag(row.registrationStatus)">
+              {{ registrationStatusName(row.registrationStatus) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -75,15 +85,24 @@
         />
       </div>
     </el-card>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { pageStudentActivities } from '@/api/studentActivity'
 import { pageActivityTypes } from '@/api/activity'
 import { statusTagType } from '@/constants/activity'
+import {
+  REGISTRATION_STATUS_OPTIONS,
+  registrationStatusName,
+  registrationStatusTag
+} from '@/constants/registration'
+
+const registrationStatusOptions = REGISTRATION_STATUS_OPTIONS
 
 const loading = ref(false)
 const rows = ref([])

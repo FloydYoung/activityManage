@@ -1,0 +1,45 @@
+<view class="page">
+
+  <view class="state-text" wx:if="{{loading && !base}}">正在加载…</view>
+
+  <block wx:elif="{{errorMessage && !base}}">
+    <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+  </block>
+
+  <block wx:else>
+    <!-- 下拉刷新失败时保留上次资料 -->
+    <view class="refresh-warn" wx:if="{{errorMessage && base}}">
+      <text class="refresh-warn-text">刷新失败，当前展示的是上次加载的数据</text>
+      <text class="refresh-warn-action" bindtap="onRetry">重试</text>
+    </view>
+
+    <view class="card">
+      <view class="prof-name">{{base.studentName || '—'}}</view>
+      <view class="prof-no" wx:if="{{base.studentNo}}">学号 {{base.studentNo}}</view>
+    </view>
+
+    <view class="card">
+      <view class="card-heading">学籍信息</view>
+      <view class="kv">
+        <text class="kv-label">学院</text>
+        <text class="kv-value">{{base.collegeName}}</text>
+      </view>
+      <view class="kv">
+        <text class="kv-label">专业</text>
+        <text class="kv-value">{{base.majorName}}</text>
+      </view>
+      <view class="kv">
+        <text class="kv-label">年级</text>
+        <text class="kv-value">{{base.gradeName}}</text>
+      </view>
+      <view class="kv">
+        <text class="kv-label">班级</text>
+        <text class="kv-value">{{base.className}}</text>
+      </view>
+    </view>
+
+    <view class="prof-note">资料来自学籍信息，如有错误请联系管理员</view>
+  </block>
+
+</view>

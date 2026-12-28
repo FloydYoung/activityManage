@@ -1,0 +1,8 @@
+.sheet{margin:56rpx 28rpx;padding:52rpx 30rpx;background:white;border-radius:28rpx;text-align:center;color:#183456}
+.symbol{background:#fff2cf;color:#965311;width:116rpx;line-height:116rpx;border-radius:50%;font-size:64rpx;margin:auto}
+.ok{color:#087851;background:#def7ef}
+.title{font-weight:700;font-size:42rpx;margin-top:28rpx}
+.hint{color:#305c92;margin:32rpx auto;font-size:29rpx}
+.facts{text-align:left;line-height:2;background:#f2f7fe;border-radius:16rpx;padding:26rpx;font-size:27rpx}
+button{margin-top:24rpx;background:#2064bc;color:white;font-size:30rpx}
+.light{background:#eef5ff;color:#20579a}

@@ -4,10 +4,14 @@
 <mapper namespace="com.xingong.activitymanage.activity.mapper.AttendanceMapper">
 
     <select id="selectByRegistrationId" resultType="com.xingong.activitymanage.activity.entity.Attendance">
-        SELECT id, registration_id, check_time, operator_id
+        SELECT id, registration_id, check_time, checkout_time, operator_id
         FROM attendance
         WHERE registration_id = #{registrationId}
     </select>
+
+    <delete id="deleteByRegistrationId">
+        DELETE FROM attendance WHERE registration_id = #{registrationId}
+    </delete>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO attendance (registration_id, check_time, operator_id)
@@ -23,16 +27,35 @@
         INNER JOIN student s ON s.id = r.student_id
         INNER JOIN sys_user u ON u.id = s.user_id
         INNER JOIN student_class c ON c.id = s.class_id
-        WHERE r.activity_id = #{activityId}
+        WHERE r.activity_id = #{activityId} AND r.status = 1
         ORDER BY a.id
         LIMIT #{offset}, #{pageSize}
     </select>
 
-    <select id="countAttendance" resultType="long">
-        SELECT COUNT(*)
+    <select id="selectAttendanceListForExport"
+            resultType="com.xingong.activitymanage.activity.vo.AttendanceVO">
+        SELECT a.id, a.registration_id, a.check_time,
+               r.activity_id, r.student_id,
+               u.real_name AS student_name, s.student_no, c.class_name,
+               act.activity_name
         FROM attendance a
         INNER JOIN registration r ON r.id = a.registration_id
-        WHERE r.activity_id = #{activityId}
+        INNER JOIN student s ON s.id = r.student_id
+        INNER JOIN sys_user u ON u.id = s.user_id
+        INNER JOIN student_class c ON c.id = s.class_id
+        INNER JOIN activity act ON act.id = r.activity_id
+        WHERE r.activity_id = #{activityId} AND r.status = 1
+        ORDER BY a.id
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <!-- 统计口径：仅有效报名（registration.status=1）对应的签到；按报名记录去重，
+         即使存在历史重复签到数据也不会重复计数 -->
+    <select id="countAttendance" resultType="long">
+        SELECT COUNT(DISTINCT a.registration_id)
+        FROM attendance a
+        INNER JOIN registration r ON r.id = a.registration_id
+        WHERE r.activity_id = #{activityId} AND r.status = 1
     </select>
 
     <!-- 代签到候选：仅取有效报名（status=1），左连签到表带出签到时间（null=未签到） -->
@@ -56,4 +79,16 @@
         LIMIT 50
     </select>
 
+    <sql id="finishedParticipation">
+        ${activity}.status IN (4,6) AND ${activity}.end_time &lt;= NOW()
+        AND ${attendance}.id IS NOT NULL
+        AND (${activity}.attendance_mode='CHECK_IN_ONLY' OR ${attendance}.checkout_time IS NOT NULL)
+    </sql>
+    <sql id="completed">
+        r.status=1 AND EXISTS (
+          SELECT 1 FROM attendance checked JOIN activity act ON act.id=r.activity_id
+          WHERE checked.registration_id=r.id AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.finishedParticipation">
+            <property name="activity" value="act"/><property name="attendance" value="checked"/>
+          </include>)
+    </sql>
 </mapper>

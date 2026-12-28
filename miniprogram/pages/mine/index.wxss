@@ -1,0 +1,158 @@
+.mine-page {
+  padding: var(--page-padding);
+  padding-bottom: var(--space-2xl);
+}
+
+/* 个人信息卡片 */
+.profile {
+  display: flex;
+  align-items: center;
+  padding: var(--space-lg);
+  background-color: var(--color-card);
+  border: 2rpx solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.profile-avatar {
+  width: 112rpx;
+  height: 112rpx;
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-primary);
+  color: #ffffff;
+  font-size: 44rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-main {
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--space-md);
+}
+
+.profile-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.profile-meta {
+  margin-top: var(--space-xs);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.profile-clickable {
+  /* 点击反馈由 hover-class 提供，这里只标记可点击卡片 */
+}
+
+.profile-hover {
+  background-color: #f7fbf9;
+}
+
+.profile-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin-left: var(--space-sm);
+}
+
+.profile-role {
+  flex-shrink: 0;
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: var(--fs-tag);
+  white-space: nowrap;
+}
+
+.profile-arrow {
+  margin-left: var(--space-xs);
+  font-size: 40rpx;
+  line-height: 1;
+  color: var(--color-growth);
+}
+
+/* 分组 */
+.group {
+  margin-top: var(--space-lg);
+}
+
+.group-title {
+  padding: 0 var(--space-xs) var(--space-sm) var(--space-xs);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.group-body {
+  background-color: var(--color-card);
+  border: 2rpx solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 104rpx;
+  padding: 0 var(--space-lg);
+}
+
+.row + .row {
+  border-top: 2rpx solid var(--color-divider);
+}
+
+.row-hover {
+  background-color: #fafbfe;
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+
+.row-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin-left: var(--space-sm);
+}
+
+.row-badge {
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
+  margin-right: var(--space-xs);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-danger);
+  color: #ffffff;
+  font-size: var(--fs-tag);
+  line-height: 32rpx;
+  text-align: center;
+}
+
+.row-arrow {
+  font-size: var(--fs-subtitle);
+  color: var(--color-text-muted);
+}
+
+.row-danger .row-text {
+  color: var(--color-danger);
+}

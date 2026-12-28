@@ -1,5 +1,7 @@
 package com.xingong.activitymanage.system.controller;
 
+import com.xingong.activitymanage.common.annotation.RequiresRole;
+import com.xingong.activitymanage.common.constant.Constants;
 import com.xingong.activitymanage.common.result.Result;
 import com.xingong.activitymanage.system.model.vo.DbCheckVO;
 import com.xingong.activitymanage.system.service.SystemService;
@@ -21,9 +23,10 @@ public class SystemController {
     }
 
     /**
-     * 数据库连接检查
+     * 数据库连接检查（运维接口，仅 ADMIN）
      */
     @GetMapping("/db-check")
+    @RequiresRole(Constants.ROLE_ADMIN)
     public Result<DbCheckVO> dbCheck() {
         return Result.success(systemService.dbCheck());
     }

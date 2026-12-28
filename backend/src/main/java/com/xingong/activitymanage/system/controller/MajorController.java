@@ -6,6 +6,7 @@ import com.xingong.activitymanage.common.result.Result;
 import com.xingong.activitymanage.system.dto.MajorDTO;
 import com.xingong.activitymanage.system.service.MajorService;
 import com.xingong.activitymanage.system.vo.MajorVO;
+import com.xingong.activitymanage.system.dto.MajorQuery;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,8 +34,8 @@ public class MajorController {
 
     @GetMapping("/list")
     @RequiresRole(Constants.ROLE_ADMIN)
-    public Result<List<MajorVO>> list() {
-        return Result.success(majorService.list());
+    public Result<List<MajorVO>> list(MajorQuery query) {
+        return Result.success(majorService.list(query));
     }
 
     @GetMapping("/{id}")

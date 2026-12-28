@@ -1,7 +1,7 @@
 package com.xingong.activitymanage.system.entity;
 
 /**
- * 系统角色实体（sys_role）
+ * 内置角色接口投影，id 为历史兼容编号 base_id
  */
 public class SysRole {
 

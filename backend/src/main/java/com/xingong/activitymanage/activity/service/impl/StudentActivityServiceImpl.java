@@ -46,4 +46,19 @@ public class StudentActivityServiceImpl implements StudentActivityService {
         long total = studentActivityMapper.countStudentActivity(query);
         return PageResult.of(list, total);
     }
+
+    @Override
+    public PageResult<StudentActivityVO> pageForStudent(Long studentId, StudentActivityQuery query) {
+        if (studentId == null || studentMapper.selectById(studentId) == null) {
+            throw new BusinessException("学生不存在");
+        }
+        if (query == null) {
+            query = new StudentActivityQuery();
+        }
+        // 路径中的学生 ID 是唯一依据，忽略/覆盖外部传入的 studentId
+        query.setStudentId(studentId);
+        List<StudentActivityVO> list = studentActivityMapper.selectStudentActivityList(query);
+        long total = studentActivityMapper.countStudentActivity(query);
+        return PageResult.of(list, total);
+    }
 }

@@ -1,0 +1,94 @@
+<view class="page">
+
+  <!-- 活动类型筛选：字典与活动列表页同源；筛选在服务端完成，分页结果正确 -->
+  <scroll-view class="type-bar" scroll-x wx:if="{{types.length}}">
+    <view
+      class="type-chip {{activeTypeId === null ? 'type-chip-active' : ''}}"
+      data-id=""
+      bindtap="onTypeTap"
+    >全部</view>
+    <view
+      class="type-chip {{activeTypeId === item.id ? 'type-chip-active' : ''}}"
+      wx:for="{{types}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onTypeTap"
+    >{{item.typeName}}</view>
+  </scroll-view>
+
+  <!-- 加载中（首次进入或切换类型后重新查询，列表已清空） -->
+  <view class="state-text" wx:if="{{loading && !list.length}}">正在加载…</view>
+
+  <!-- 网络/业务错误 -->
+  <block wx:elif="{{errorMessage && !list.length}}">
+    <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+  </block>
+
+  <!-- 空数据 -->
+  <empty-state
+    wx:elif="{{firstLoaded && !list.length}}"
+    text="{{emptyText}}"
+    hint="{{emptyHint}}"
+  />
+
+  <block wx:else>
+    <view class="count-text">共 {{total}} 条记录</view>
+
+    <view
+      class="card record"
+      wx:for="{{list}}"
+      wx:key="activityId"
+      data-id="{{item.activityId}}"
+      bindtap="onActivityTap"
+    >
+      <view class="record-head">
+        <text class="tag tag-primary" wx:if="{{item.activityTypeName}}">{{item.activityTypeName}}</text>
+        <text class="{{item.statusTheme}}">{{item.statusName}}</text>
+      </view>
+
+      <view class="record-title ellipsis-2">{{item.activityName}}</view>
+      <view wx:if="{{updates[item.activityId]}}" class="tag tag-primary">活动信息已更新 · 查看最新安排</view>
+      <view class="record-time">{{item.timeText}}</view>
+
+      <view class="record-meta">
+        <view class="record-meta-item">
+          <text class="record-meta-label">报名</text>
+          <text class="record-meta-value">{{item.registrationStatusName}}</text>
+        </view>
+        <view class="record-meta-item">
+          <text class="record-meta-label">签到</text>
+          <text class="record-meta-value">{{attendanceRows[item.activityId].state || item.checkinText}}</text>
+        </view>
+        <view class="record-meta-item">
+          <text class="record-meta-label">评价</text>
+          <star-rating wx:if="{{item.evaluated}}" value="{{item.rating}}" readonly />
+          <text class="record-meta-value" wx:else>{{item.ratingText}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{attendanceRows[item.activityId]}}" class="scan-info">
+        <view>{{attendanceRows[item.activityId].location || item.place}} · {{attendanceRows[item.activityId].mode}}</view>
+        <view wx:if="{{attendanceRows[item.activityId].checkTime}}">签到 {{attendanceRows[item.activityId].arrival}}</view>
+        <view wx:if="{{attendanceRows[item.activityId].checkoutTime}}">签退 {{attendanceRows[item.activityId].departure}}</view>
+        <view class="scan-link" wx:if="{{attendanceRows[item.activityId].scanAction}}" catchtap="scanAttendance" data-id="{{item.activityId}}">{{attendanceRows[item.activityId].scanAction}}</view>
+      </view>
+      <view class="scan-info" wx:if="{{!item.evaluated && attendanceRows[item.activityId].reason}}">{{attendanceRows[item.activityId].reason}}</view>
+      <view class="record-footer" wx:if="{{item.canEvaluate && attendanceRows[item.activityId].canEvaluate}}">
+        <view class="record-btn" data-id="{{item.activityId}}" catchtap="onEvaluate">去评价</view>
+      </view>
+    </view>
+
+    <view class="list-footer">
+      <text wx:if="{{loading}}">加载中…</text>
+      <text
+        wx:elif="{{footerError}}"
+        class="footer-retry"
+        bindtap="onFooterRetry"
+      >加载失败，点击重试</text>
+      <text wx:elif="{{finished}}">没有更多了</text>
+      <text wx:else>上拉加载更多</text>
+    </view>
+  </block>
+
+</view>

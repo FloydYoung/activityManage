@@ -3,7 +3,7 @@ package com.xingong.activitymanage.system.vo;
 /**
  * 班级响应对象（含年级、专业名称）
  */
-public class ClassVO {
+public class ClassVO extends OrganizationPath {
 
     private Long id;
     private Long gradeId;

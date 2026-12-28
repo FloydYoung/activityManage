@@ -3,7 +3,7 @@ package com.xingong.activitymanage.system.vo;
 /**
  * 专业响应对象
  */
-public class MajorVO {
+public class MajorVO extends OrganizationPath {
 
     private Long id;
     private String majorCode;

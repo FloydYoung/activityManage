@@ -2,6 +2,7 @@ package com.xingong.activitymanage.system.mapper;
 
 import com.xingong.activitymanage.system.entity.Major;
 import com.xingong.activitymanage.system.vo.MajorVO;
+import com.xingong.activitymanage.system.dto.MajorQuery;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
@@ -13,6 +14,12 @@ import java.util.List;
 public interface MajorMapper {
 
     List<MajorVO> selectMajorList();
+
+    List<MajorVO> search(MajorQuery query);
+
+    MajorVO detail(Long id);
+
+    Major lockById(Long id);
 
     Major selectById(Long id);
 

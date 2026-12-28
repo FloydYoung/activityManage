@@ -1,0 +1,8 @@
+<view class="section">
+  <view class="section-bar"></view>
+  <view class="section-main">
+    <view class="section-title">{{title}}</view>
+    <view class="section-sub" wx:if="{{subtitle}}">{{subtitle}}</view>
+  </view>
+  <view class="section-action" wx:if="{{action}}" bindtap="onAction" hover-class="section-action-hover">{{action}}</view>
+</view>

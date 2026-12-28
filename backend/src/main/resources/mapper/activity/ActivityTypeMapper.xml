@@ -4,41 +4,48 @@
 <mapper namespace="com.xingong.activitymanage.activity.mapper.ActivityTypeMapper">
 
     <select id="selectTypeList" resultType="com.xingong.activitymanage.activity.vo.ActivityTypeVO">
-        SELECT id, type_code, type_name, sort_order
-        FROM activity_type
+        SELECT t.id, t.type_code, t.type_name, t.sort_order, t.status,
+               (SELECT COUNT(*) FROM activity a WHERE a.type_id = t.id) AS activity_count
+        FROM activity_type t
         <where>
             <if test="typeName != null and typeName != ''">
-                AND type_name LIKE CONCAT('%', #{typeName}, '%')
+                AND t.type_name LIKE CONCAT('%', #{typeName}, '%')
+            </if>
+            <if test="status != null">
+                AND t.status = #{status}
             </if>
         </where>
-        ORDER BY sort_order, id
+        ORDER BY t.sort_order, t.id
         LIMIT #{offset}, #{pageSize}
     </select>
 
     <select id="countType" resultType="long">
         SELECT COUNT(*)
-        FROM activity_type
+        FROM activity_type t
         <where>
             <if test="typeName != null and typeName != ''">
-                AND type_name LIKE CONCAT('%', #{typeName}, '%')
+                AND t.type_name LIKE CONCAT('%', #{typeName}, '%')
+            </if>
+            <if test="status != null">
+                AND t.status = #{status}
             </if>
         </where>
     </select>
 
     <select id="selectById" resultType="com.xingong.activitymanage.activity.entity.ActivityType">
-        SELECT id, type_code, type_name, sort_order
+        SELECT id, type_code, type_name, sort_order, status
         FROM activity_type
         WHERE id = #{id}
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO activity_type (type_code, type_name, sort_order)
-        VALUES (#{typeCode}, #{typeName}, #{sortOrder})
+        INSERT INTO activity_type (type_code, type_name, sort_order, status)
+        VALUES (#{typeCode}, #{typeName}, #{sortOrder}, #{status})
     </insert>
 
     <update id="update">
         UPDATE activity_type
-        SET type_code = #{typeCode}, type_name = #{typeName}, sort_order = #{sortOrder}
+        SET type_code = #{typeCode}, type_name = #{typeName}, sort_order = #{sortOrder}, status = #{status}
         WHERE id = #{id}
     </update>
 
@@ -48,6 +55,10 @@
 
     <select id="checkRefs" resultType="string">
         SELECT 'activity' FROM activity WHERE type_id = #{id}
+    </select>
+
+    <select id="countActivityRefs" resultType="long">
+        SELECT COUNT(*) FROM activity WHERE type_id = #{id}
     </select>
 
 </mapper>

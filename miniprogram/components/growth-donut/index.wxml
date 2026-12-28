@@ -1,0 +1,31 @@
+<view class="donut-wrap">
+  <block wx:if="{{hasData}}">
+    <view class="donut-canvas-wrap">
+      <canvas type="2d" id="growthDonut" class="donut-canvas" bindtap="onCanvasTap"></canvas>
+    </view>
+
+    <view class="donut-legend">
+      <view
+        class="legend-row {{activeIndex === index ? 'legend-row-active' : ''}}"
+        wx:for="{{segments}}"
+        wx:key="key"
+        data-index="{{index}}"
+        bindtap="onLegendTap"
+        hover-class="legend-row-hover"
+      >
+        <view class="legend-dot" style="background-color: {{item.color}};"></view>
+        <text class="legend-name">{{item.typeName}}</text>
+        <text class="legend-count">{{item.activityCount}} 场</text>
+        <text class="legend-percent">{{item.percentageText}}</text>
+      </view>
+    </view>
+
+    <view class="donut-hint">点击图例或圆环可突出对应类型</view>
+  </block>
+
+  <empty-state
+    wx:else
+    text="暂无活动参与记录"
+    hint="当前共 0 场有效参与；参与活动并完成签到后，这里会展示活动类型分布"
+  />
+</view>

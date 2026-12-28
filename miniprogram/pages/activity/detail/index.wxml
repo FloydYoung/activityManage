@@ -1,0 +1,216 @@
+<view class="page {{showFooter ? 'page-with-footer' : ''}}">
+
+  <view class="state-text" wx:if="{{loading}}">正在加载…</view>
+
+  <block wx:elif="{{errorMessage}}">
+    <empty-state text="{{errorMessage}}" hint="请检查网络后重试" />
+    <view class="retry-btn" bindtap="onRetry">{{activityId ? '重新加载' : '返回上一页'}}</view>
+  </block>
+
+  <block wx:else>
+    <view class="card overview-card">
+      <view class="poster-card" wx:if="{{posterUrl && !posterFailed}}">
+        <image class="detail-poster" src="{{posterUrl}}" mode="aspectFill" binderror="onPosterError" bindtap="onPreviewPoster" />
+        <text class="poster-hint" bindtap="onPreviewPoster">查看原图</text>
+      </view>
+      <view class="detail-tags">
+        <view class="tag tag-primary" wx:if="{{detail.typeName}}">{{detail.typeName}}</view>
+        <view class="{{statusTheme}}">{{statusText}}</view>
+        <view class="tag {{detail.forceParticipation ? 'tag-warning' : ''}}">{{detail.forceParticipation ? '强制参与' : '自愿报名'}}</view>
+      </view>
+      <view class="detail-title">{{detail.activityName}}</view>
+      <view class="schedule-row"><text>时间</text><view>{{timeText}}</view></view>
+      <view class="schedule-row"><text>地点</text><view>{{placeText}}</view></view>
+      <view class="quota-line" wx:if="{{countText || remainingText}}">
+        <text wx:if="{{countText}}">{{countText}}</text>
+        <text wx:if="{{remainingText}}" class="text-primary">{{remainingText}}</text>
+      </view>
+      <view wx:if="{{detail.forceParticipation}}" class="scope-box">
+        <view>参与范围 · {{scopeText || '指定范围'}}</view>
+        <block wx:if="{{isStudent && detail.status !== 5 && detail.status !== 6}}">
+          <view wx:if="{{regLoading}}">正在查询报名状态…</view>
+          <view wx:elif="{{regError}}">报名状态获取失败，请重试</view>
+          <view wx:elif="{{registration.status === 1}}">{{detail.automaticallyRegistered ? '系统已自动为你报名' : '你已报名'}}，如需取消请联系负责人。</view>
+          <view wx:elif="{{regPending}}">报名待确认</view>
+          <view wx:elif="{{registration.status === 0}}">报名已取消</view>
+          <view wx:else>暂无有效自动报名记录，无需自行报名。</view>
+        </block>
+      </view>
+      <view class="detail-cancel" wx:if="{{detail.cancelReason}}">取消原因：{{detail.cancelReason}}</view>
+    </view>
+    <view class="change-box" wx:if="{{changeError}}" bindtap="loadChanges">变更提醒加载失败，点击重试</view>
+  <view wx:for="{{changes}}" wx:key="id" class="change-box">
+    <view class="change-head" data-index="{{index}}" bindtap="toggleChange">活动信息已更新 · {{item.kind}} {{item.version_key}} {{item.expanded?'收起':'查看详情'}}</view>
+    <view>{{item.title}} · {{item.effectiveTime}}</view>
+    <block wx:if="{{item.expanded}}">
+      <view wx:for="{{item.lines}}" wx:for-item="line" wx:key="*this">{{line}}</view>
+      <view>原因 · {{item.reason}}</view>
+      <view wx:if="{{item.acknowledged_at}}">已确认知悉 {{item.acknowledgedTime}}</view>
+      <block wx:elif="{{item.required}}">
+        <view>确认仅表示已知悉，不代表同意变更，也不影响报名资格。</view>
+        <button type="primary" size="mini" disabled="{{acknowledging}}" data-id="{{item.id}}" bindtap="acknowledge">确认知悉</button>
+      </block>
+    </block>
+  </view>
+
+    <!-- 我的报名状态（后端为唯一事实来源） -->
+    <view class="card" wx:if="{{regStatusText && !regLoading && registration.status != null}}">
+      <view class="card-heading">我的报名</view>
+      <view class="kv">
+        <text class="kv-label">报名状态</text>
+        <text class="kv-value">{{regStatusText}}</text>
+      </view>
+      <view class="kv" wx:if="{{regTimeText}}">
+        <text class="kv-label">状态时间</text>
+        <text class="kv-value">{{regTimeText}}</text>
+      </view>
+      <view class="kv" wx:if="{{regCancelReason}}">
+        <text class="kv-label">取消原因</text>
+        <text class="kv-value">{{regCancelReason}}</text>
+      </view>
+      <view class="kv" wx:if="{{checkinLoaded && !attendanceInfo}}">
+        <text class="kv-label">签到状态</text>
+        <text class="kv-value">{{checkinDisplay}}</text>
+      </view>
+      <view class="scan-info" wx:if="{{attendanceInfo}}">
+        <view>{{attendanceInfo.mode}} · {{attendanceInfo.state}}</view>
+        <view>签到　{{attendanceInfo.arrival}}</view>
+        <view wx:if="{{attendanceInfo.dual}}">签退　{{attendanceInfo.departure}}</view>
+        <view wx:if="{{attendanceInfo.participation==='未签退'}}">未完成签退，请联系活动负责人。</view>
+        <view class="scan-link" wx:if="{{attendanceInfo.scanAction}}" data-id="{{activityId}}" bindtap="scanAttendance">{{attendanceInfo.scanAction}}</view>
+      </view>
+      <view class="detail-note" wx:if="{{regPending}}">
+        活动已延期，请确认是否继续参加；待确认状态不占用名额。
+      </view>
+      <view class="reg-cancel" wx:if="{{regPending && !detail.forceParticipation}}">
+        <button class="btn-ghost btn-block" bindtap="doCancel">取消报名</button>
+      </view>
+    </view>
+
+    <!-- 报名前时间冲突预检（仅未报名的学生、且当前可报名时展示） -->
+    <view class="card" wx:if="{{showConflict}}">
+      <view class="card-heading">时间冲突预检</view>
+
+      <view class="state-text state-text-inline" wx:if="{{conflictLoading}}">正在检查…</view>
+
+      <block wx:elif="{{conflictStatus === 'noschedule'}}">
+        <view class="conflict-tip conflict-tip-neutral">尚未导入课表，无法进行课程冲突检查</view>
+        <view class="conflict-action" bindtap="goSchedule">去导入课表</view>
+      </block>
+
+      <view class="conflict-tip conflict-tip-neutral" wx:elif="{{conflictStatus === 'unavailable'}}">
+        {{conflictMessage}}
+      </view>
+
+      <view class="conflict-tip conflict-tip-ok" wx:elif="{{conflictStatus === 'ok'}}">
+        未发现时间冲突
+      </view>
+
+      <block wx:elif="{{conflictStatus === 'blocked'}}">
+        <view class="conflict-tip conflict-tip-bad">存在时间冲突，请核对下列安排</view>
+        <view class="conflict-action" wx:if="{{missingSchedule}}" bindtap="goSchedule">尚未检查课程冲突，去导入课表</view>
+        <view class="conflict-item" wx:for="{{conflicts}}" wx:key="index">
+          <view class="conflict-item-head">
+            <text class="tag tag-warning">{{item.type === 'COURSE' ? '课程冲突' : '活动冲突'}}</text>
+            <text class="conflict-name">{{item.name}}</text>
+          </view>
+          <view class="conflict-detail">{{item.detail}}</view>
+          <view class="conflict-message">{{item.message}}</view>
+        </view>
+      </block>
+
+      <!-- 预检不是承诺：最终能否报名以后端提交校验为准 -->
+      <view class="detail-note">预检结果仅供参考，能否报名最终以提交时的系统校验为准</view>
+    </view>
+
+    <!-- 活动信息 -->
+    <view class="card">
+      <view class="card-heading">活动信息</view>
+      <view class="kv">
+        <text class="kv-label">报名时间</text>
+        <text class="kv-value">{{signupText}}</text>
+      </view>
+      <view class="kv">
+        <text class="kv-label">人数限制</text>
+        <text class="kv-value">{{quotaText}}</text>
+      </view>
+      <view class="kv" wx:if="{{hostText}}">
+        <text class="kv-label">主办组织</text>
+        <text class="kv-value">{{hostText}}</text>
+      </view>
+      <view class="kv" wx:if="{{undertakingText}}">
+        <text class="kv-label">承办组织</text>
+        <text class="kv-value">{{undertakingText}}</text>
+      </view>
+      <view class="kv">
+        <text class="kv-label">活动负责人</text>
+        <text class="kv-value">{{creatorText}}</text>
+      </view>
+      <view class="kv">
+        <text class="kv-label">活动状态</text>
+        <text class="kv-value">{{statusLabel}}</text>
+      </view>
+    </view>
+
+    <!-- 报名条件（名称由后端直接下发，前端不做字典反查） -->
+    <view class="card">
+      <view class="card-heading">报名条件</view>
+      <view class="kv" wx:for="{{conditions}}" wx:key="label">
+        <text class="kv-label">{{item.label}}</text>
+        <text class="kv-value">{{item.value}}</text>
+      </view>
+      <view class="detail-note">报名资格由系统按上述条件自动校验</view>
+    </view>
+
+    <!-- 活动简介 -->
+    <view class="card">
+      <view class="card-heading">活动简介</view>
+      <view class="detail-desc" wx:if="{{detail.description}}">{{detail.description}}</view>
+      <view class="detail-desc detail-desc-empty" wx:else>该活动暂无简介</view>
+    </view>
+
+    <!-- 我的评价 -->
+    <view class="card" wx:if="{{evaluated}}">
+      <view class="card-heading">我的评价</view>
+      <star-rating value="{{evaluation.rating}}" readonly />
+      <view class="detail-desc" wx:if="{{evaluation.content}}">{{evaluation.content}}</view>
+      <view class="detail-note" wx:if="{{evaluationText}}">评价于 {{evaluationText}}</view>
+    </view>
+
+    <!-- 活动成果照片 -->
+    <view class="card" wx:if="{{results.length}}">
+      <view class="card-heading">活动成果照片</view>
+      <view class="result-grid">
+        <block wx:for="{{results}}" wx:key="id">
+          <image
+            wx:if="{{!item.failed}}"
+            class="result-img"
+            src="{{item.url}}"
+            mode="aspectFill"
+            data-id="{{item.id}}"
+            data-url="{{item.url}}"
+            bindtap="onPreviewImage"
+            binderror="onImageError"
+            lazy-load
+          />
+          <view wx:else class="result-img result-img-failed">图片加载失败</view>
+        </block>
+      </view>
+    </view>
+  </block>
+
+</view>
+
+<!-- 底部固定操作区：文案与可用性由后端状态决定 -->
+<view class="footer" wx:if="{{showFooter}}">
+  <view class="footer-info" wx:if="{{!footerDisabled && footerAction !== 'retry'}}">
+    <view wx:if="{{showConflict && conflictStatus === 'blocked'}}" class="conflict-warn">存在时间冲突</view>
+    <view wx:else>{{regStatusText || statusLabel}}</view>
+    <view class="footer-sub">{{remainingText || countText}}</view>
+  </view>
+  <button
+    class="footer-btn btn-block {{footerType === 'primary' ? 'btn-primary' : 'btn-ghost'}}"
+    disabled="{{footerDisabled || (footerAction==='evaluation' && !attendanceInfo.canEvaluate) || (footerAction==='cancel' && attendanceInfo.checkTime)}}"
+    bindtap="onFooterTap"
+  >{{footerAction==='evaluation' && attendanceInfo.reason ? attendanceInfo.reason : footerAction==='cancel' && attendanceInfo.checkTime ? '已签到' : footerText}}</button>
+</view>

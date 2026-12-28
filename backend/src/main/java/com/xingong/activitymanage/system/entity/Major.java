@@ -6,6 +6,9 @@ package com.xingong.activitymanage.system.entity;
 public class Major {
 
     private Long id;
+    private Long organizationId;
+    public Long getOrganizationId() { return organizationId; }
+    public void setOrganizationId(Long organizationId) { this.organizationId = organizationId; }
     private String majorCode;
     private String majorName;
 

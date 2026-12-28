@@ -1,4 +1,5 @@
 package com.xingong.activitymanage.activity.service.impl;
+import com.xingong.activitymanage.common.security.DynamicAccess;
 
 import com.xingong.activitymanage.activity.constant.ActivityStatus;
 import com.xingong.activitymanage.activity.entity.Activity;
@@ -11,6 +12,8 @@ import com.xingong.activitymanage.common.constant.Constants;
 import com.xingong.activitymanage.common.exception.BusinessException;
 import com.xingong.activitymanage.common.result.ResultCode;
 import com.xingong.activitymanage.common.security.SecurityUtils;
+import com.xingong.activitymanage.activity.service.ActivityOrganizationService;
+import com.xingong.activitymanage.common.util.ImageFileValidator;
 import com.xingong.activitymanage.system.entity.SysFile;
 import com.xingong.activitymanage.system.mapper.SysFileMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,7 +27,6 @@ import java.time.LocalDateTime;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -37,16 +39,18 @@ public class ActivityResultServiceImpl implements ActivityResultService {
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
 
     private final ActivityMapper activityMapper;
+    private final ActivityOrganizationService organizations;
     private final ActivityResultMapper activityResultMapper;
     private final SysFileMapper sysFileMapper;
 
     @Value("${file.result-upload-dir:upload/activity_result}")
     private String resultUploadDir;
 
-    public ActivityResultServiceImpl(ActivityMapper activityMapper,
+    public ActivityResultServiceImpl(ActivityMapper activityMapper, ActivityOrganizationService organizations,
                                      ActivityResultMapper activityResultMapper,
                                      SysFileMapper sysFileMapper) {
         this.activityMapper = activityMapper;
+        this.organizations = organizations;
         this.activityResultMapper = activityResultMapper;
         this.sysFileMapper = sysFileMapper;
     }
@@ -54,7 +58,18 @@ public class ActivityResultServiceImpl implements ActivityResultService {
     @Override
     @Transactional
     public ActivityResultVO upload(Long activityId, MultipartFile file) {
-        Activity activity = requireWritable(activityId);
+        Activity activity = requireWritableForUpdate(activityId,true);
+        if (activity.getStatus() != null && activity.getStatus() == ActivityStatus.ARCHIVED) {
+            throw new BusinessException("活动已归档，无法上传成果");
+        }
+        if (activity.getStatus() != null && activity.getStatus() == ActivityStatus.CANCELLED) {
+            throw new BusinessException("活动已取消，无法上传成果");
+        }
+        // 未发布（草稿/待审核）的活动不应产生成果记录：学生看不到，且会让草稿删除撞上
+        // activity_result 外键。成果只允许挂在已发布及之后的活动上。
+        if (activity.getStatus() == null || activity.getStatus() < ActivityStatus.PUBLISHED) {
+            throw new BusinessException("活动尚未发布，无法上传成果");
+        }
         // 前置条件（UC-15）：活动结束后才能上传成果照片（按结束时间判定，不用状态机，避免定时任务延迟窗口）
         LocalDateTime endTime = activity.getEndTime();
         if (endTime == null) {
@@ -66,11 +81,11 @@ public class ActivityResultServiceImpl implements ActivityResultService {
         if (file == null || file.isEmpty()) {
             throw new BusinessException("文件为空");
         }
-        validateImage(file);
-        byte[] bytes = readBytes(file);
-        if (bytes.length > MAX_FILE_SIZE) {
+        if (file.getSize() > MAX_FILE_SIZE) {
             throw new BusinessException("文件大小不能超过10MB");
         }
+        byte[] bytes = readBytes(file);
+        ImageFileValidator.validate(file, bytes);
 
         String storageName = generateStorageName(file.getOriginalFilename());
         String storagePath = resultUploadDir + "/" + storageName;
@@ -111,16 +126,16 @@ public class ActivityResultServiceImpl implements ActivityResultService {
     @Override
     public List<ActivityResultVO> list(Long activityId) {
         Activity activity = requireActivityExists(activityId);
-        if (SecurityUtils.hasRole(Constants.ROLE_ADMIN)) {
-            // 管理员可见全部
+        if (organizations.isOrganizationAdmin(activity)) {
+            // 已验证主办组织范围
         } else if (SecurityUtils.hasRole(Constants.ROLE_ACTIVITY_OWNER)) {
-            if (!Objects.equals(activity.getCreatorId(), SecurityUtils.getUserId())) {
+            if (!organizations.isAuthorizedOwner(activity)) {
                 throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "无权查看该活动成果");
             }
         } else {
             // 学生：仅可见已发布及以上、且非取消的活动
             Integer status = activity.getStatus();
-            if (status == null || status < ActivityStatus.PUBLISHED || status == ActivityStatus.CANCELLED) {
+            if (!SecurityUtils.hasRole(Constants.ROLE_STUDENT) || status == null || status < ActivityStatus.PUBLISHED || status == ActivityStatus.CANCELLED) {
                 throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "无权查看该活动成果");
             }
         }
@@ -134,14 +149,18 @@ public class ActivityResultServiceImpl implements ActivityResultService {
         if (result == null) {
             throw new BusinessException("成果记录不存在");
         }
-        Activity activity = activityMapper.selectById(result.getActivityId());
-        if (activity == null) {
-            throw new BusinessException("活动不存在");
+        Activity activity = requireWritableForUpdate(result.getActivityId(),false);
+        if (activity.getStatus() != null && activity.getStatus() == ActivityStatus.ARCHIVED) {
+            throw new BusinessException("活动已归档，无法删除成果");
         }
-        if (!SecurityUtils.hasRole(Constants.ROLE_ADMIN)
-                && !Objects.equals(activity.getCreatorId(), SecurityUtils.getUserId())) {
+        if (activity.getStatus() != null && activity.getStatus() == ActivityStatus.CANCELLED) {
+            throw new BusinessException("活动已取消，无法删除成果");
+        }
+        if (!organizations.isOrganizationAdmin(activity)
+                && !organizations.isAuthorizedOwner(activity)) {
             throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "无权删除该成果");
         }
+        if(result.getFileId()!=null) execution.protectSubmittedResult(result.getActivityId(),result.getFileId());
         SysFile sysFile = result.getFileId() == null ? null : sysFileMapper.selectById(result.getFileId());
         // 先删数据库（失败则事务回滚，磁盘文件未被删除），再删磁盘文件（失败不影响业务）
         activityResultMapper.deleteById(resultId);
@@ -153,12 +172,27 @@ public class ActivityResultServiceImpl implements ActivityResultService {
 
     // ---------- 权限 ----------
 
-    private Activity requireWritable(Long activityId) {
-        Activity activity = requireActivityExists(activityId);
-        if (!SecurityUtils.hasRole(Constants.ROLE_ADMIN)
-                && !Objects.equals(activity.getCreatorId(), SecurityUtils.getUserId())) {
+    /** 写操作：锁定活动行，避免与取消/归档并发时基于过期状态上传或删除成果 */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.xingong.activitymanage.activity.fund.ExecutionService execution;
+
+    private Activity requireWritableForUpdate(Long activityId,boolean upload) {
+        Activity activity = activityMapper.selectByIdForUpdate(activityId);
+        if (activity == null) {
+            throw new BusinessException("活动不存在");
+        }
+        if (upload && DynamicAccess.custom(SecurityUtils.getLoginUser().activeWorkspace)) {
+            organizations.requireCustomOwner(activity,"execution:upload");
+            execution.requireMutable(activityId);
+            return activity;
+        }
+        if (!organizations.isOrganizationAdmin(activity)
+                && !organizations.isAuthorizedOwner(activity)) {
             throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "无权操作该活动");
         }
+        if(ActivityStatus.ENDED==activity.getStatus() && !organizations.isAuthorizedOwner(activity))
+            throw new BusinessException(403,"仅授权负责人可维护已结束活动的成果材料");
+        execution.requireMutable(activityId);
         return activity;
     }
 
@@ -171,23 +205,6 @@ public class ActivityResultServiceImpl implements ActivityResultService {
     }
 
     // ---------- 文件处理 ----------
-
-    private void validateImage(MultipartFile file) {
-        String ext = extractExt(file.getOriginalFilename());
-        boolean extOk = "jpg".equals(ext) || "jpeg".equals(ext) || "png".equals(ext) || "webp".equals(ext);
-        if (!extOk) {
-            throw new BusinessException("仅支持 jpg/png/webp 格式图片");
-        }
-        String contentType = file.getContentType();
-        if (contentType != null && !contentType.isBlank()) {
-            boolean typeOk = "image/jpeg".equals(contentType)
-                    || "image/png".equals(contentType)
-                    || "image/webp".equals(contentType);
-            if (!typeOk) {
-                throw new BusinessException("仅支持 jpg/png/webp 格式图片");
-            }
-        }
-    }
 
     private byte[] readBytes(MultipartFile file) {
         try {

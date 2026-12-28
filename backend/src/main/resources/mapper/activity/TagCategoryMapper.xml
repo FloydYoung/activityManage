@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.activity.mapper.TagCategoryMapper">
+
+    <select id="selectCategoryList" resultType="com.xingong.activitymanage.activity.vo.TagCategoryVO">
+        SELECT c.id, c.category_name, c.tag_type, c.sort_order, c.create_time,
+               (SELECT COUNT(*) FROM tag t WHERE t.category_id = c.id) AS tag_count
+        FROM tag_category c
+        <where>
+            <if test="tagType != null">
+                AND c.tag_type = #{tagType}
+            </if>
+        </where>
+        ORDER BY c.tag_type, c.sort_order, c.id
+    </select>
+
+    <select id="selectCategoryVOById" resultType="com.xingong.activitymanage.activity.vo.TagCategoryVO">
+        SELECT c.id, c.category_name, c.tag_type, c.sort_order, c.create_time,
+               (SELECT COUNT(*) FROM tag t WHERE t.category_id = c.id) AS tag_count
+        FROM tag_category c
+        WHERE c.id = #{id}
+    </select>
+
+    <select id="selectById" resultType="com.xingong.activitymanage.activity.entity.TagCategory">
+        SELECT id, category_name, tag_type, sort_order, create_time, update_time
+        FROM tag_category
+        WHERE id = #{id}
+    </select>
+
+    <select id="countByNameAndType" resultType="long">
+        SELECT COUNT(*) FROM tag_category
+        WHERE category_name = #{categoryName} AND tag_type = #{tagType}
+        <if test="excludeId != null">
+            AND id &lt;&gt; #{excludeId}
+        </if>
+    </select>
+
+    <select id="countTags" resultType="long">
+        SELECT COUNT(*) FROM tag WHERE category_id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO tag_category (category_name, tag_type, sort_order)
+        VALUES (#{categoryName}, #{tagType}, #{sortOrder})
+    </insert>
+
+    <update id="update">
+        UPDATE tag_category
+        SET category_name = #{categoryName}, tag_type = #{tagType}, sort_order = #{sortOrder}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM tag_category WHERE id = #{id}
+    </delete>
+
+    <!-- 兼容旧客户端/旧数据：未指定分类时落到“其他兴趣/其他技能” -->
+    <select id="selectFallbackCategoryId" resultType="long">
+        SELECT id FROM tag_category
+        WHERE tag_type = #{tagType} AND category_name IN ('其他兴趣', '其他技能')
+        ORDER BY id
+        LIMIT 1
+    </select>
+
+</mapper>

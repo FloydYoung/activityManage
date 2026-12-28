@@ -1,14 +1,19 @@
 package com.xingong.activitymanage.activity.vo;
 
+import com.xingong.activitymanage.activity.constant.RegistrationStatus;
+
 import java.time.LocalDateTime;
 
 /**
  * 报名名单响应对象（含学生姓名、学号、专业/年级/班级信息）
  */
 public class RegistrationVO {
+    public String sourceType;
 
     private Long id;
     private Long activityId;
+    /** 活动名称（仅导出查询填充，分页接口不返回） */
+    private String activityName;
     private Long studentId;
     private String studentName;
     private String studentNo;
@@ -19,6 +24,17 @@ public class RegistrationVO {
     private Integer status;
     private LocalDateTime registerTime;
     private LocalDateTime cancelTime;
+    private String cancelReason;
+    private LocalDateTime confirmTime;
+    /** 签到时间（null=未签到；来自 attendance 表，与报名状态无关） */
+    private LocalDateTime checkTime;
+    public LocalDateTime checkoutTime;
+    public String attendanceMode,checkMethod,checkoutMethod;
+    public Integer activityStatus;
+    public boolean isEffective() {
+        return Integer.valueOf(1).equals(getStatus()) && !Integer.valueOf(5).equals(activityStatus)
+            && checkTime!=null && (!"CHECK_IN_OUT".equals(attendanceMode) || checkoutTime!=null);
+    }
 
     public Long getId() {
         return id;
@@ -34,6 +50,14 @@ public class RegistrationVO {
 
     public void setActivityId(Long activityId) {
         this.activityId = activityId;
+    }
+
+    public String getActivityName() {
+        return activityName;
+    }
+
+    public void setActivityName(String activityName) {
+        this.activityName = activityName;
     }
 
     public Long getStudentId() {
@@ -116,8 +140,37 @@ public class RegistrationVO {
         this.cancelTime = cancelTime;
     }
 
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public void setCancelReason(String cancelReason) {
+        this.cancelReason = cancelReason;
+    }
+
+    public LocalDateTime getConfirmTime() {
+        return confirmTime;
+    }
+
+    public void setConfirmTime(LocalDateTime confirmTime) {
+        this.confirmTime = confirmTime;
+    }
+
+    public LocalDateTime getCheckTime() {
+        return checkTime;
+    }
+
+    public void setCheckTime(LocalDateTime checkTime) {
+        this.checkTime = checkTime;
+    }
+
+    /** 签到状态：只根据 attendance 记录判断，不从报名状态推断 */
+    public Boolean getAttendanceStatus() {
+        return checkTime != null;
+    }
+
     /** 状态中文名（计算属性，仅用于输出） */
     public String getStatusName() {
-        return status != null && status == 1 ? "已报名" : "已取消";
+        return RegistrationStatus.statusName(status);
     }
 }

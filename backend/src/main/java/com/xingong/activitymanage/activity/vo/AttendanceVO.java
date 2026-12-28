@@ -10,6 +10,8 @@ public class AttendanceVO {
     private Long id;
     private Long registrationId;
     private Long activityId;
+    /** 活动名称（仅导出查询填充，分页接口不返回） */
+    private String activityName;
     private Long studentId;
     private String studentName;
     private String studentNo;
@@ -38,6 +40,14 @@ public class AttendanceVO {
 
     public void setActivityId(Long activityId) {
         this.activityId = activityId;
+    }
+
+    public String getActivityName() {
+        return activityName;
+    }
+
+    public void setActivityName(String activityName) {
+        this.activityName = activityName;
     }
 
     public Long getStudentId() {

@@ -12,6 +12,7 @@ public class SysUser {
     private String phone;
     private String email;
     private Integer status;
+    private Integer mustChangePassword;
 
     public Long getId() {
         return id;
@@ -67,5 +68,13 @@ public class SysUser {
 
     public void setStatus(Integer status) {
         this.status = status;
+    }
+
+    public Integer getMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(Integer mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
     }
 }

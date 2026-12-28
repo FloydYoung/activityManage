@@ -117,7 +117,7 @@ class ScheduleImportTest {
 
     private long courseCount(long studentId) {
         Long c = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM schedule_course WHERE student_id=?", Long.class, studentId);
+                "SELECT COUNT(*) FROM schedule_course WHERE import_id IN (SELECT id FROM schedule_import WHERE student_id=?)", Long.class, studentId);
         return c == null ? 0 : c;
     }
 
@@ -128,7 +128,7 @@ class ScheduleImportTest {
         for (long sid : studentIds) {
             jdbcTemplate.update("DELETE FROM schedule_import_error WHERE import_id IN "
                     + "(SELECT id FROM schedule_import WHERE student_id=?)", sid);
-            jdbcTemplate.update("DELETE FROM schedule_course WHERE student_id=?", sid);
+            jdbcTemplate.update("DELETE FROM schedule_course WHERE import_id IN (SELECT id FROM schedule_import WHERE student_id=?)", sid);
             jdbcTemplate.update("DELETE FROM schedule_import WHERE student_id=?", sid);
             jdbcTemplate.update("DELETE FROM student WHERE id=?", sid);
         }

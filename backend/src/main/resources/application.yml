@@ -10,7 +10,7 @@ spring:
   datasource:
     url: jdbc:mysql://[::1]:3306/activity_manage?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
@@ -45,6 +45,34 @@ file:
   base-dir: upload
   upload-dir: upload/schedule
   result-upload-dir: upload/activity_result
+  # 成果照片/海报受控文件 URL 的短期签名有效期（秒）
+  access:
+    url-expire-seconds: ${FILE_ACCESS_URL_EXPIRE_SECONDS:600}
+  poster-upload-dir: upload/activity_poster
+
+# 学生导入临时密码加密密钥（Base64 编码的 32 字节 AES-GCM 密钥）
+# 必须通过环境变量 STUDENT_IMPORT_CREDENTIAL_KEY 提供；未配置时导入确认会失败，不会降级为明文/固定密钥
+student:
+  import:
+    credential-key: ${STUDENT_IMPORT_CREDENTIAL_KEY:}
+
+# 管理端跨域来源白名单（逗号分隔，仅浏览器跨域请求需要；生产按实际域名配置）
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+
+# 登录限流：账号维度只统计密码失败；IP 维度统计所有登录请求。
+# 未配置 trusted-proxies 时只信任 TCP 远端地址，不读取任何代理头。
+auth:
+  login:
+    account:
+      max-failures: ${AUTH_LOGIN_ACCOUNT_MAX_FAILURES:5}
+      failure-window-seconds: ${AUTH_LOGIN_ACCOUNT_FAILURE_WINDOW_SECONDS:300}
+      cooldown-seconds: ${AUTH_LOGIN_ACCOUNT_COOLDOWN_SECONDS:300}
+    ip:
+      max-requests: ${AUTH_LOGIN_IP_MAX_REQUESTS:600}
+      window-seconds: ${AUTH_LOGIN_IP_WINDOW_SECONDS:300}
+    trusted-proxies: ${AUTH_LOGIN_TRUSTED_PROXIES:}
 
 # 活动状态机自动流转（定时任务）：已发布 → 进行中 → 已结束
 activity:
@@ -52,8 +80,39 @@ activity:
     auto-refresh:
       enabled: true
 
+# 课表学期（课程冲突检测的周次基准）
+# semester-start：第 1 周星期一，必须为星期一，格式 yyyy-MM-dd。
+# semester-weeks：第 1 周起的教学周数（含第 1 周），学期止于最后一周的星期日。
+# 不提供硬编码默认日期：未配置 / 格式错误 / 非星期一都会让服务启动失败，
+# 避免「学期外一律无冲突」的静默失效。部署时用环境变量 SCHEDULE_SEMESTER_START
+# （以及可选的 SCHEDULE_SEMESTER_WEEKS）指定真实教务日历。
+schedule:
+  semester-start: ${SCHEDULE_SEMESTER_START:}
+  semester-weeks: ${SCHEDULE_SEMESTER_WEEKS:20}
+
 # 认证 Token 配置
 token:
   header: Authorization
   secret: ${JWT_SECRET:}
   expire-time: 30
+
+# 微信小程序登录
+# resolver: dev    = 本地开发，code 直接推导为 dev:<code>，无需 AppID/Secret
+# resolver: wechat = 真实环境，调用微信 code2Session 换取 openid，必须配置 app-id / app-secret
+# 两者由配置显式选择，不存在「微信校验失败自动回退 dev」的降级逻辑。
+# app-secret 只允许写在 application-local.yml 或环境变量中，不入库。
+wx:
+  miniprogram:
+    app-id: ${WX_MINIPROGRAM_APP_ID:}
+    app-secret: ${WX_MINIPROGRAM_APP_SECRET:}
+    resolver: ${WX_MINIPROGRAM_RESOLVER:dev}
+
+# Spring Boot -> 独立 AI 服务网关
+# base-url 只在后端使用，不返回前端；service-token 对应 AI 服务的 X-AI-Service-Token。
+# Token 只允许通过环境变量 / application-local.yml 提供，不硬编码。
+ai:
+  service:
+    base-url: ${AI_SERVICE_BASE_URL:http://127.0.0.1:8001}
+    service-token: ${AI_SERVICE_TOKEN:}
+    connect-timeout-ms: ${AI_SERVICE_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${AI_SERVICE_READ_TIMEOUT_MS:310000}

@@ -17,31 +17,41 @@
         WHERE id = #{id}
     </select>
 
+    <select id="selectLatestImportByStudentId"
+            resultType="com.xingong.activitymanage.schedule.entity.ScheduleImport">
+        SELECT id, student_id, file_id, import_status, total_count, success_count, fail_count,
+               error_message, create_time
+        FROM schedule_import
+        WHERE student_id = #{studentId}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
     <!-- ==================== 课程 ==================== -->
 
     <insert id="insertCourseBatch">
-        INSERT INTO schedule_course (student_id, import_id, course_name, course_code, teacher_name,
+        INSERT INTO schedule_course (import_id, course_name, course_code, teacher_name,
                                      weekday, start_section, end_section, start_week, end_week,
                                      week_type, classroom, campus)
         VALUES
         <foreach collection="courses" item="c" separator=",">
-            (#{c.studentId}, #{c.importId}, #{c.courseName}, #{c.courseCode}, #{c.teacherName},
+            (#{c.importId}, #{c.courseName}, #{c.courseCode}, #{c.teacherName},
              #{c.weekday}, #{c.startSection}, #{c.endSection}, #{c.startWeek}, #{c.endWeek},
              #{c.weekType}, #{c.classroom}, #{c.campus})
         </foreach>
     </insert>
 
     <delete id="deleteCoursesByStudentId">
-        DELETE FROM schedule_course WHERE student_id = #{studentId}
+        DELETE FROM schedule_course WHERE import_id IN (SELECT id FROM schedule_import WHERE student_id=#{studentId})
     </delete>
 
     <select id="selectCoursesByStudentId" resultType="com.xingong.activitymanage.schedule.entity.ScheduleCourse">
-        SELECT id, student_id, import_id, course_name, course_code, teacher_name,
+        SELECT c.id, i.student_id, c.import_id, course_name, course_code, teacher_name,
                weekday, start_section, end_section, start_week, end_week,
-               week_type, classroom, campus, create_time
-        FROM schedule_course
-        WHERE student_id = #{studentId}
-        ORDER BY weekday, start_section, id
+               week_type, classroom, campus, c.create_time
+        FROM schedule_course c JOIN schedule_import i ON i.id=c.import_id
+        WHERE i.student_id = #{studentId}
+        ORDER BY weekday, start_section, c.id
     </select>
 
     <!-- ==================== 导入错误 ==================== -->

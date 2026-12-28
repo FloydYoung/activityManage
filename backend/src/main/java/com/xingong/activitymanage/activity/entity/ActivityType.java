@@ -9,6 +9,7 @@ public class ActivityType {
     private String typeCode;
     private String typeName;
     private Integer sortOrder;
+    private Integer status;
 
     public Long getId() {
         return id;
@@ -40,5 +41,13 @@ public class ActivityType {
 
     public void setSortOrder(Integer sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
     }
 }

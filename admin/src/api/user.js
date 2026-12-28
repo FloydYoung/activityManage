@@ -28,8 +28,8 @@ export function getUserRoles(id) {
   return request.get(`/system/user/${id}/roles`)
 }
 
-export function assignUserRoles(id, roleIds) {
-  return request.put(`/system/user/${id}/roles`, { roleIds })
+export function assignUserRoles(id, roleIds, previousRoleIds) {
+  return request.put(`/system/user/${id}/roles`, { roleIds, previousRoleIds })
 }
 
 export function deleteUser(id) {

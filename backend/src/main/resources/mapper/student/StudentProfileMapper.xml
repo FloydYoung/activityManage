@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.student.mapper.StudentProfileMapper">
+
+    <!-- 有效报名（status=1）的活动数量 -->
+    <select id="countRegistered" resultType="int">
+        SELECT COUNT(*)
+        FROM registration r
+        WHERE r.student_id = #{studentId} AND r.status = 1
+    </select>
+
+    <!-- 已结束（status=4）活动数量 -->
+    <select id="countCompleted" resultType="int">
+        SELECT COUNT(*)
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        WHERE r.student_id = #{studentId} AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+    </select>
+
+    <!-- 已签到活动数量（一次报名一条签到，报名唯一约束保证不重复计数） -->
+    <select id="countCheckedIn" resultType="int">
+        SELECT COUNT(*)
+        FROM attendance att
+        INNER JOIN registration r ON r.id = att.registration_id AND r.status=1
+        WHERE r.student_id = #{studentId}
+    </select>
+
+    <!-- 已结束活动的类型分布 -->
+    <select id="selectTypeDistribution" resultType="com.xingong.activitymanage.student.vo.ActivityTypeCountVO">
+        SELECT a.type_id AS type_id, t.type_name AS type_name, COUNT(*) AS count
+        FROM registration r
+        INNER JOIN activity a ON a.id = r.activity_id
+        LEFT JOIN activity_type t ON t.id = a.type_id
+        WHERE r.student_id = #{studentId} AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+        GROUP BY a.type_id, t.type_name
+        ORDER BY count DESC, a.type_id
+    </select>
+
+    <!-- 已评价数量 -->
+    <select id="countEvaluation" resultType="int">
+        SELECT COUNT(*)
+        FROM evaluation e
+        INNER JOIN registration r ON r.id = e.registration_id AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+        WHERE r.student_id = #{studentId}
+    </select>
+
+    <!-- 平均评分（无评价返回 NULL，Service 层转为 0） -->
+    <select id="selectAverageRating" resultType="java.lang.Double">
+        SELECT AVG(e.rating)
+        FROM evaluation e
+        INNER JOIN registration r ON r.id = e.registration_id AND <include refid="com.xingong.activitymanage.activity.mapper.AttendanceMapper.completed"/>
+        WHERE r.student_id = #{studentId}
+    </select>
+
+    <!-- 课表课程数量 -->
+    <select id="countScheduleCourse" resultType="int">
+        SELECT COUNT(*) FROM schedule_course WHERE import_id IN (SELECT id FROM schedule_import WHERE student_id=#{studentId})
+    </select>
+
+</mapper>

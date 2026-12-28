@@ -32,13 +32,13 @@ public class ActivityTypeController {
     }
 
     @GetMapping("/page")
-    @RequiresRole({Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER, Constants.ROLE_STUDENT})
+    @RequiresRole(value = {Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER, Constants.ROLE_STUDENT}, activityAdmin = true)
     public Result<PageResult<ActivityTypeVO>> page(ActivityTypeQuery query) {
         return Result.success(activityTypeService.page(query));
     }
 
     @GetMapping("/{id}")
-    @RequiresRole({Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER, Constants.ROLE_STUDENT})
+    @RequiresRole(value = {Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER, Constants.ROLE_STUDENT}, activityAdmin = true)
     public Result<ActivityTypeVO> getById(@PathVariable Long id) {
         return Result.success(activityTypeService.getById(id));
     }

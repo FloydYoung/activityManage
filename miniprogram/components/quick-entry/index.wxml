@@ -1,0 +1,13 @@
+<view class="qentry">
+  <view
+    class="qentry-item"
+    wx:for="{{items}}"
+    wx:key="key"
+    data-index="{{index}}"
+    bindtap="onTap"
+    hover-class="qentry-item-hover"
+    hover-stay-time="80"
+  >
+    <view class="qentry-text">{{item.title}}</view>
+  </view>
+</view>

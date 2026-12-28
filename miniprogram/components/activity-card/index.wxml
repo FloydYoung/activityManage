@@ -1,0 +1,52 @@
+<view class="acard" bindtap="onTap" hover-class="acard-hover" hover-stay-time="80">
+  <view class="acard-body">
+    <view class="acard-head">
+      <text class="acard-type ellipsis">{{typeName || badgeText || '校园活动'}}</text>
+      <text wx:if="{{showStatus}}" class="acard-status">{{activityLabel}}</text>
+    </view>
+    <view class="acard-main">
+      <view class="acard-info">
+        <view class="acard-title ellipsis-2">{{title}}</view>
+        <view class="acard-meta">
+          <view class="meta-row">
+            <view class="meta-icon meta-icon-clock"></view>
+            <text class="meta-text">{{timeText}}</text>
+          </view>
+          <view class="meta-row">
+            <view class="meta-icon meta-icon-pin"></view>
+            <text class="meta-text ellipsis">{{placeText}}</text>
+          </view>
+        </view>
+      </view>
+      <image wx:if="{{showPoster && hasPoster && !posterFailed}}" class="acard-poster"
+        src="{{posterUrl}}" mode="aspectFill" lazy-load binderror="onPosterError" />
+    </view>
+    <view class="organizers ellipsis" wx:if="{{activity.hostOrganizationName}}">主办 · {{activity.hostOrganizationName}}</view>
+    <view class="organizers ellipsis" wx:if="{{undertakingText}}">承办 · {{undertakingText}}</view>
+    <view wx:if="{{activity.forceParticipation}}" class="acard-participation">
+      <view class="ellipsis-2">强制参与 · {{scopeText || '指定范围'}}</view>
+    </view>
+    <!-- 兴趣匹配：仅当后端计算出大于 0 的匹配度时展示 -->
+    <view class="acard-match" wx:if="{{matchScore > 0 || matchedTags.length}}">
+      <text wx:if="{{matchScore > 0}}" class="acard-match-score">{{matchScore}}% 兴趣匹配</text>
+      <text
+        class="acard-match-tag"
+        wx:for="{{matchedTags}}"
+        wx:key="*this"
+      >{{item}}</text>
+    </view>
+
+    <!-- 推荐理由：直接来自推荐接口的 reasons，不本地编造 -->
+    <view class="acard-reason" wx:if="{{reason}}">{{reason}}</view>
+
+    <view class="acard-foot">
+      <block wx:if="{{showStatus}}">
+        <text wx:if="{{activity.forceParticipation}}" class="text-primary">{{activity.automaticallyRegistered ? '已自动报名' : '系统自动报名'}}</text>
+        <text wx:else class="{{regTheme}}">自愿报名 · {{regText}}</text>
+        <text class="acard-count" wx:if="{{activity.currentRegistrationCount != null}}">{{activity.currentRegistrationCount}} 人报名</text>
+      </block>
+      <text wx:elif="{{badgeText}}">{{badgeText}}</text>
+      <view class="acard-more">详情 ›</view>
+    </view>
+  </view>
+</view>

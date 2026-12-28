@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xingong.activitymanage.system.mapper.OrganizationPermissionMapper">
+    <!-- 学生只取学籍路径。普通用户即使只有归属没有角色，也需要显示所属组织。 -->
+    <select id="active" resultType="com.xingong.activitymanage.system.mapper.OrganizationPermissionMapper$Entry">
+        SELECT o.id AS organization_id, o.org_code, o.org_name, o.org_type,
+               CASE WHEN o.org_type = 'COLLEGE' THEN o.id WHEN o.org_type = 'DEPARTMENT' THEN p.id END AS college_id,
+               CASE WHEN o.org_type = 'COLLEGE' THEN o.org_name WHEN o.org_type = 'DEPARTMENT' THEN p.org_name END AS college_name,
+               a.is_primary, a.academic, a.role_code
+        FROM (
+            SELECT m.organization_id, m.is_primary, 0 AS academic, r.role_code
+            FROM sys_user_organization m
+            LEFT JOIN org_builtin_assignment g ON g.user_id = m.user_id
+                AND g.organization_id = m.organization_id AND g.status = 1 AND (g.expires_at IS NULL OR g.expires_at > NOW())
+            LEFT JOIN builtin_org_role r ON r.id = g.role_id AND r.role_code IN ('ADMIN', 'ACTIVITY_OWNER', 'FINANCE_APPROVER', 'FINANCE_MANAGER')
+            WHERE m.user_id = #{userId} AND m.status = 1
+              AND NOT EXISTS (SELECT 1 FROM student WHERE user_id = m.user_id)
+              AND NOT EXISTS (SELECT 1 FROM global_builtin_assignment ur JOIN builtin_global_role sr ON sr.id = ur.role_id
+                              WHERE ur.user_id = m.user_id AND sr.role_code = 'STUDENT')
+            UNION ALL
+            SELECT major.organization_id, 1, 1, NULL
+            FROM student s JOIN student_class c ON c.id = s.class_id
+            JOIN grade gd ON gd.id = c.grade_id JOIN major ON major.id = gd.major_id
+            WHERE s.user_id = #{userId}
+        ) a
+        JOIN organization o ON o.id = a.organization_id AND o.status = 1
+        LEFT JOIN organization p ON p.id = o.parent_id AND p.status = 1
+        LEFT JOIN organization school ON school.id = p.parent_id AND school.status = 1
+        WHERE (o.org_type = 'SCHOOL' AND o.parent_id IS NULL)
+           OR (o.org_type IN ('COLLEGE', 'FUNCTIONAL_DEPARTMENT') AND p.org_type = 'SCHOOL')
+           OR (o.org_type = 'DEPARTMENT' AND p.org_type = 'COLLEGE' AND school.org_type = 'SCHOOL')
+        ORDER BY a.is_primary DESC, o.sort_order, o.id, a.role_code
+    </select>
+
+    <!-- root 和范围标志只由权限服务从请求认证上下文给出。 -->
+    <select id="scope" resultType="com.xingong.activitymanage.system.vo.OrganizationContext$ScopeOrganization">
+        WITH RECURSIVE allowed AS (
+            SELECT id, parent_id, org_code, org_name, org_type, sort_order
+            FROM organization WHERE status = 1
+            <choose>
+                <when test="global">AND parent_id IS NULL</when>
+                <otherwise>AND id = #{root}</otherwise>
+            </choose>
+            <if test="global or descendants">
+                UNION ALL
+                SELECT o.id, o.parent_id, o.org_code, o.org_name, o.org_type, o.sort_order
+                FROM organization o JOIN allowed a ON o.parent_id = a.id WHERE o.status = 1
+            </if>
+        )
+        SELECT id, parent_id, org_code, org_name, org_type FROM allowed ORDER BY parent_id, sort_order, id
+    </select>
+</mapper>

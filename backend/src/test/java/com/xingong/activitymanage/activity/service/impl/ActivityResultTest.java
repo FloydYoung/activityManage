@@ -15,6 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.TestPropertySource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -94,7 +95,38 @@ class ActivityResultTest {
     }
 
     private MockMultipartFile image(String name, String contentType, byte[] content) {
+        return rawImage(name, contentType, withImageMagic(name, content));
+    }
+
+    private MockMultipartFile rawImage(String name, String contentType, byte[] content) {
         return new MockMultipartFile("file", name, contentType, content);
+    }
+
+    /** 测试夹具：为允许扩展名补上真实图片文件头，便于通过内容魔数校验。 */
+    private byte[] withImageMagic(String name, byte[] content) {
+        String ext = name == null || name.lastIndexOf('.') < 0
+                ? "" : name.substring(name.lastIndexOf('.') + 1).toLowerCase();
+        if ("jpg".equals(ext) || "jpeg".equals(ext)) {
+            if (content.length >= 3 && (content[0] & 0xFF) == 0xFF
+                    && (content[1] & 0xFF) == 0xD8 && (content[2] & 0xFF) == 0xFF) {
+                return content;
+            }
+            return concat(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}, content);
+        }
+        if ("png".equals(ext)) {
+            return concat(new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}, content);
+        }
+        if ("webp".equals(ext)) {
+            return concat(new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'}, content);
+        }
+        return content;
+    }
+
+    private byte[] concat(byte[] prefix, byte[] content) {
+        byte[] result = new byte[prefix.length + content.length];
+        System.arraycopy(prefix, 0, result, 0, prefix.length);
+        System.arraycopy(content, 0, result, prefix.length, content.length);
+        return result;
     }
 
     private String storagePathOf(long fileId) {
@@ -178,6 +210,23 @@ class ActivityResultTest {
     }
 
     @Test
+    void 未发布活动不可上传成果() {
+        long ownerId = createUser();
+        setAuth(ownerId, "ACTIVITY_OWNER");
+
+        // 草稿（0）与待审核（1）都还没有发布，不应产生成果记录
+        BusinessException draftEx = assertThrows(BusinessException.class,
+                () -> activityResultService.upload(createActivity(0, ownerId),
+                        image("a.jpg", "image/jpeg", new byte[]{1})));
+        assertEquals("活动尚未发布，无法上传成果", draftEx.getMessage());
+
+        BusinessException pendingEx = assertThrows(BusinessException.class,
+                () -> activityResultService.upload(createActivity(1, ownerId),
+                        image("a.jpg", "image/jpeg", new byte[]{1})));
+        assertEquals("活动尚未发布，无法上传成果", pendingEx.getMessage());
+    }
+
+    @Test
     void student上传失败() {
         long ownerId = createUser();
         long activityId = createActivity(2, ownerId);
@@ -212,6 +261,34 @@ class ActivityResultTest {
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> activityResultService.upload(activityId, image("evil.exe", "application/octet-stream", new byte[]{1})));
         assertEquals("仅支持 jpg/png/webp 格式图片", ex.getMessage());
+    }
+
+    @Test
+    void 扩展名与图片内容不匹配拒绝() {
+        long ownerId = createUser();
+        long activityId = createActivity(2, ownerId);
+        setAuth(ownerId, "ACTIVITY_OWNER");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> activityResultService.upload(activityId,
+                        rawImage("fake.png", "image/png",
+                                "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8))));
+        assertEquals("图片内容与文件格式不匹配", ex.getMessage());
+        assertEquals(0L, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM activity_result WHERE activity_id=?", Long.class, activityId));
+    }
+
+    @Test
+    void 原始文件名路径穿越不会写出上传目录() {
+        long ownerId = createUser();
+        long activityId = createActivity(2, ownerId);
+        setAuth(ownerId, "ACTIVITY_OWNER");
+
+        ActivityResultVO vo = activityResultService.upload(activityId,
+                image("../../escape.png", "image/png", new byte[]{1, 2}));
+        String storagePath = storagePathOf(vo.getFileId());
+        assertTrue(storagePath.contains("p10-result"));
+        assertEquals(-1, storagePath.indexOf(".."));
     }
 
     @Test

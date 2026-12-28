@@ -5,6 +5,7 @@ import com.xingong.activitymanage.activity.vo.ActivityResultVO;
 import com.xingong.activitymanage.common.annotation.RequiresRole;
 import com.xingong.activitymanage.common.constant.Constants;
 import com.xingong.activitymanage.common.result.Result;
+import com.xingong.activitymanage.system.file.FileAccessService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,29 +25,36 @@ import java.util.List;
 public class ActivityResultController {
 
     private final ActivityResultService activityResultService;
+    private final FileAccessService fileAccessService;
 
-    public ActivityResultController(ActivityResultService activityResultService) {
+    public ActivityResultController(ActivityResultService activityResultService,
+                                    FileAccessService fileAccessService) {
         this.activityResultService = activityResultService;
+        this.fileAccessService = fileAccessService;
     }
 
     /** 上传成果照片（管理员/活动负责人） */
     @PostMapping("/{activityId}/result")
-    @RequiresRole({Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER})
+    @RequiresRole(value={Constants.ROLE_ACTIVITY_OWNER},activityAdmin=true)
     public Result<ActivityResultVO> upload(@PathVariable Long activityId,
                                            @RequestParam("file") MultipartFile file) {
-        return Result.success("上传成功", activityResultService.upload(activityId, file));
+        ActivityResultVO vo = activityResultService.upload(activityId, file);
+        fileAccessService.signResultUrl(vo);
+        return Result.success("上传成功", vo);
     }
 
     /** 查询活动成果照片列表 */
     @GetMapping("/{activityId}/result/list")
-    @RequiresRole({Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER, Constants.ROLE_STUDENT})
+    @RequiresRole(value={Constants.ROLE_ACTIVITY_OWNER, Constants.ROLE_STUDENT},activityAdmin=true)
     public Result<List<ActivityResultVO>> list(@PathVariable Long activityId) {
-        return Result.success(activityResultService.list(activityId));
+        List<ActivityResultVO> list = activityResultService.list(activityId);
+        list.forEach(fileAccessService::signResultUrl);
+        return Result.success(list);
     }
 
     /** 删除成果照片（管理员/活动负责人） */
     @DeleteMapping("/result/{id}")
-    @RequiresRole({Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER})
+    @RequiresRole(value={Constants.ROLE_ACTIVITY_OWNER},activityAdmin=true)
     public Result<Void> delete(@PathVariable Long id) {
         activityResultService.delete(id);
         return Result.success();

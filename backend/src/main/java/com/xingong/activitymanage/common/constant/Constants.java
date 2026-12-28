@@ -14,6 +14,9 @@ public class Constants {
     /** 登录用户 Redis key 前缀 */
     public static final String LOGIN_TOKEN_KEY = "login_tokens:";
 
+    /** 首次登录/管理员重置后强制修改密码标记前缀 */
+    public static final String PASSWORD_CHANGE_REQUIRED_KEY = "password_change_required:";
+
     /** 角色前缀 */
     public static final String ROLE_PREFIX = "ROLE_";
 

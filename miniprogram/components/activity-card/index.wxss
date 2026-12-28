@@ -1,0 +1,189 @@
+.acard-participation {
+  margin: 10rpx 0;
+  padding: 10rpx 16rpx;
+  background: #edf4ff;
+  color: #24569a;
+  font-size: 24rpx;
+  border-radius: 10rpx;
+}
+.acard {
+  overflow: hidden;
+  margin-bottom: 24rpx;
+  background-color: #ffffff;
+  border: 2rpx solid #f0f2f5;
+  border-radius: 24rpx;
+
+}
+
+.acard-hover {
+  background-color: #fafcff;
+}
+
+.acard-head, .acard-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.acard-head { margin-bottom: 12rpx; font-size: var(--fs-caption); }
+.acard-type { flex: 1; color: var(--color-primary-deep); font-weight: 600; }
+.acard-status { margin-left: 16rpx; color: var(--color-text-sub); }
+.acard-info { flex: 1; min-width: 0; word-break: break-all; }
+.acard-poster {
+  width: 168rpx;
+  height: 160rpx;
+  margin-left: 16rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-brand-light);
+}
+.organizers { margin-top: 8rpx; color: var(--color-text-sub); font-size: var(--fs-caption); }
+
+/* ---------- 正文 ---------- */
+
+.acard-body {
+  padding: 24rpx 28rpx 24rpx 28rpx;
+}
+
+.acard-title {
+  color: #252a34;
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.acard-meta {
+  margin-top: 16rpx;
+}
+
+.meta-row {
+  display: flex;
+  align-items: center;
+  line-height: 1.6;
+}
+
+.meta-row + .meta-row {
+  margin-top: 6rpx;
+}
+
+.meta-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-sub);
+  font-size: 24rpx;
+}
+
+/* 时钟图标：圆环 + 指针 */
+.meta-icon {
+  position: relative;
+  flex-shrink: 0;
+  width: 26rpx;
+  height: 26rpx;
+  margin-right: 12rpx;
+}
+
+.meta-icon-clock {
+  border: 3rpx solid #69a9e8;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.meta-icon-clock::before {
+  content: '';
+  position: absolute;
+  left: 10rpx;
+  top: 5rpx;
+  width: 3rpx;
+  height: 7rpx;
+  background-color: #69a9e8;
+  border-radius: 999rpx;
+}
+
+.meta-icon-clock::after {
+  content: '';
+  position: absolute;
+  left: 10rpx;
+  top: 10rpx;
+  width: 6rpx;
+  height: 3rpx;
+  background-color: #69a9e8;
+  border-radius: 999rpx;
+}
+
+/* 地点图标：水滴形定位针 + 内圆 */
+.meta-icon-pin {
+  width: 20rpx;
+  height: 20rpx;
+  margin-top: -4rpx;
+  border: 3rpx solid #69a9e8;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-sizing: border-box;
+}
+
+.meta-icon-pin::after {
+  content: '';
+  position: absolute;
+  left: 5rpx;
+  top: 5rpx;
+  width: 6rpx;
+  height: 6rpx;
+  border-radius: 50%;
+  background-color: #69a9e8;
+}
+
+.acard-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 16rpx;
+}
+
+.acard-match-score {
+  padding: 4rpx 14rpx;
+  margin-right: 10rpx;
+  border-radius: 999rpx;
+  background-color: #eaf7ef;
+  color: #2e7d4f;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.acard-match-tag {
+  padding: 4rpx 12rpx;
+  margin-right: 8rpx;
+  margin-bottom: 6rpx;
+  border-radius: 999rpx;
+  background-color: #eef6ff;
+  color: var(--color-primary-deep);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+}
+
+.acard-reason {
+  margin-top: 16rpx;
+  padding: 8rpx 16rpx;
+  border-radius: 12rpx;
+  background-color: #eef6ff;
+  color: var(--color-primary-deep);
+  font-size: var(--fs-caption);
+  line-height: 1.6;
+}
+
+.acard-foot {
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx solid var(--color-divider);
+  font-size: var(--fs-caption);
+  color: var(--color-text-sub);
+  flex-wrap: wrap;
+  gap: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.acard-count { margin-right: auto; }
+.acard-more {
+  margin-left: auto;
+  font-size: 24rpx;
+  color: var(--color-primary-deep);
+}

@@ -1,11 +1,23 @@
 <template>
   <div>
+    <PageHeader
+      title="学生综合管理"
+      description="维护学生学籍与账号、查看账号与学籍，并支持批量导入和账号一致性检查。"
+    >
+      <template #actions>
+        <el-button :loading="checking" @click="openConsistencyCheck">账号一致性检查</el-button>
+        <el-button @click="goImport">批量导入</el-button>
+        <el-button type="primary" :icon="Plus" @click="openAdd">新增学生</el-button>
+      </template>
+    </PageHeader>
+
+    <div class="page-stack">
     <!-- 筛选栏 -->
     <el-card class="filter-card">
       <el-form :inline="true" :model="query" @submit.prevent>
         <el-form-item label="专业">
           <el-select v-model="query.majorId" placeholder="全部" clearable style="width:150px" @change="onFilterMajorChange">
-            <el-option v-for="m in majors" :key="m.id" :label="m.majorName" :value="m.id" />
+            <el-option v-for="m in majors" :key="m.id" :label="majorLabel(m)" :value="m.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="年级">
@@ -25,9 +37,6 @@
           <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
-        <el-form-item style="float:right">
-          <el-button type="primary" :icon="Plus" @click="openAdd">新增学生</el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
@@ -38,6 +47,12 @@
         <el-table-column prop="studentNo" label="学号" min-width="110" />
         <el-table-column prop="realName" label="姓名" min-width="100" />
         <el-table-column prop="username" label="登录账号" min-width="110" />
+        <el-table-column label="所属学院" min-width="135" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.collegeName || '未分配' }}</template>
+        </el-table-column>
+        <el-table-column label="所属系" min-width="120" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.departmentName || (row.collegeId ? '学院直属' : '—') }}</template>
+        </el-table-column>
         <el-table-column prop="majorName" label="专业" min-width="130" />
         <el-table-column prop="gradeName" label="年级" min-width="100" />
         <el-table-column prop="className" label="班级" min-width="120" />
@@ -46,10 +61,11 @@
             <el-tag :type="row.userStatus === 1 ? 'success' : 'info'">{{ row.userStatus === 1 ? '启用' : '停用' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160" align="center" fixed="right">
+        <el-table-column label="操作" width="220" align="center" fixed="right">
           <template #default="{ row }">
+            <el-button size="small" type="primary" plain @click="openDetail(row)">详情</el-button>
             <el-button size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button size="small" type="danger" plain @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -66,6 +82,7 @@
         />
       </div>
     </el-card>
+    </div>
 
     <!-- 新增学生 -->
     <el-dialog v-model="addVisible" title="新增学生" width="540px" destroy-on-close>
@@ -84,7 +101,7 @@
         </el-form-item>
         <el-form-item label="专业">
           <el-select v-model="addForm.majorId" placeholder="选择专业以筛选年级" clearable style="width:100%" @change="onAddMajorChange">
-            <el-option v-for="m in majors" :key="m.id" :label="m.majorName" :value="m.id" />
+            <el-option v-for="m in majors" :key="m.id" :label="majorLabel(m)" :value="m.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="年级">
@@ -124,7 +141,7 @@
         </el-form-item>
         <el-form-item label="专业">
           <el-select v-model="editForm.majorId" placeholder="选择专业以筛选年级" clearable style="width:100%" @change="onEditMajorChange">
-            <el-option v-for="m in majors" :key="m.id" :label="m.majorName" :value="m.id" />
+            <el-option v-for="m in majors" :key="m.id" :label="majorLabel(m)" :value="m.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="年级">
@@ -149,18 +166,67 @@
         <el-button type="primary" :loading="submitting" @click="submitEdit">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 账号/学籍一致性检查（只读） -->
+    <el-dialog v-model="checkVisible" title="学生账号一致性检查" width="900px" destroy-on-close>
+      <el-alert
+        v-if="checkError"
+        type="error"
+        show-icon
+        :closable="false"
+        :title="checkError"
+      />
+      <el-alert
+        v-else-if="!checking"
+        :type="checkIssues.length ? 'warning' : 'success'"
+        show-icon
+        :closable="false"
+        :title="checkIssues.length ? `发现 ${checkIssues.length} 条异常` : '未发现账号/学籍一致性问题'"
+      />
+      <el-table
+        v-loading="checking"
+        :data="checkIssues"
+        border
+        stripe
+        max-height="460"
+        style="margin-top:12px"
+      >
+        <el-table-column prop="issueName" label="异常类型" width="180" />
+        <el-table-column prop="username" label="登录账号" min-width="130" />
+        <el-table-column prop="realName" label="姓名" width="100" />
+        <el-table-column prop="studentNo" label="学号" width="130" />
+        <el-table-column label="账号状态" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.userStatus === 1" type="success">启用</el-tag>
+            <el-tag v-else-if="row.userStatus === 0" type="info">停用</el-tag>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="detail" label="说明" min-width="260" show-overflow-tooltip />
+      </el-table>
+      <div class="check-tip">
+        一致性检查只读，不会自动创建、删除、停用或修改任何账号/学生档案；异常项需管理员核实后人工处理。
+      </div>
+      <template #footer>
+        <el-button @click="checkVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
+import { majorLabel } from '@/utils/major'
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh, Plus } from '@element-plus/icons-vue'
-import { pageStudent, addStudent, updateStudent, deleteStudent } from '@/api/student'
+import PageHeader from '@/components/PageHeader.vue'
+import { pageStudent, addStudent, updateStudent, deleteStudent, checkStudentConsistency } from '@/api/student'
 import { listMajors } from '@/api/major'
 import { listGrades } from '@/api/grade'
 import { listClasses } from '@/api/class'
 
+const router = useRouter()
 const loading = ref(false)
 const submitting = ref(false)
 const rows = ref([])
@@ -218,6 +284,53 @@ function handleReset() {
   query.keyword = ''
   query.pageNum = 1
   loadData()
+}
+
+function goImport() {
+  router.push('/system/student/import')
+}
+
+// 进入详情前保存当前筛选/分页，返回列表时恢复
+const LIST_STATE_KEY = 'studentListQueryState'
+
+function openDetail(row) {
+  sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify({ ...query }))
+  router.push(`/system/student/${row.id}`)
+}
+
+function restoreListState() {
+  const raw = sessionStorage.getItem(LIST_STATE_KEY)
+  if (!raw) return
+  try {
+    const saved = JSON.parse(raw)
+    if (!saved || typeof saved !== 'object') return
+    const allowed = ['pageNum', 'pageSize', 'majorId', 'gradeId', 'classId', 'keyword']
+    for (const key of allowed) {
+      if (saved[key] !== undefined) query[key] = saved[key]
+    }
+  } catch (e) {
+    // 本地状态损坏时按默认条件加载，不影响页面使用
+  }
+}
+
+// ---------- 账号/学籍一致性检查 ----------
+const checkVisible = ref(false)
+const checking = ref(false)
+const checkIssues = ref([])
+const checkError = ref('')
+
+async function openConsistencyCheck() {
+  checkVisible.value = true
+  checking.value = true
+  checkIssues.value = []
+  checkError.value = ''
+  try {
+    checkIssues.value = (await checkStudentConsistency()) || []
+  } catch (e) {
+    checkError.value = e?.message || '一致性检查失败，请稍后重试'
+  } finally {
+    checking.value = false
+  }
 }
 
 // ---------- 新增 ----------
@@ -368,6 +481,8 @@ async function handleDelete(row) {
 }
 
 onMounted(() => {
+  if(router.currentRoute.value.path==='/platform/integrity')openConsistencyCheck()
+  restoreListState()
   loadData()
   loadOptions()
 })
@@ -381,5 +496,11 @@ onMounted(() => {
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;
+}
+.check-tip {
+  margin-top: 12px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 1.7;
 }
 </style>

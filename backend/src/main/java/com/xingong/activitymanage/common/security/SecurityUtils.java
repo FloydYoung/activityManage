@@ -40,6 +40,6 @@ public class SecurityUtils {
      */
     public static boolean hasRole(String roleCode) {
         LoginUser loginUser = getLoginUser();
-        return loginUser != null && loginUser.getRoles() != null && loginUser.getRoles().contains(roleCode);
+        return loginUser != null && loginUser.effectiveRoles() != null && loginUser.effectiveRoles().contains(roleCode);
     }
 }

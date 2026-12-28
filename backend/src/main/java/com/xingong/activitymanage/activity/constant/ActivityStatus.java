@@ -17,6 +17,8 @@ public final class ActivityStatus {
     public static final int ENDED = 4;
     /** 状态：已取消 */
     public static final int CANCELLED = 5;
+    /** 状态：已归档（已结束后的数据整理完成态，禁止再修改业务数据） */
+    public static final int ARCHIVED = 6;
 
     /** 审核结果：通过 */
     public static final int AUDIT_APPROVED = 1;
@@ -31,7 +33,7 @@ public final class ActivityStatus {
 
     /** 状态是否合法 */
     public static boolean isValid(int status) {
-        return status >= DRAFT && status <= CANCELLED;
+        return status >= DRAFT && status <= ARCHIVED;
     }
 
     /** 状态中文名 */
@@ -52,6 +54,8 @@ public final class ActivityStatus {
                 return "已结束";
             case CANCELLED:
                 return "已取消";
+            case ARCHIVED:
+                return "已归档";
             default:
                 return "未知";
         }

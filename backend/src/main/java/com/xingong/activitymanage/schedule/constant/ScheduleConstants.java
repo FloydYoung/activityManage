@@ -1,7 +1,5 @@
 package com.xingong.activitymanage.schedule.constant;
 
-import java.time.LocalDate;
-
 /**
  * 课表相关常量
  */
@@ -24,9 +22,6 @@ public final class ScheduleConstants {
     public static final int IMPORT_PARTIAL = 3;
     /** 导入状态：失败 */
     public static final int IMPORT_FAILED = 4;
-
-    /** 学期基准：2025-2026 学年第二学期，第 1 周星期一 */
-    public static final LocalDate SEMESTER_START = LocalDate.of(2026, 3, 2);
 
     /** 慈溪校区（本阶段唯一支持校区） */
     public static final String CAMPUS_CIXI = "慈溪校区";

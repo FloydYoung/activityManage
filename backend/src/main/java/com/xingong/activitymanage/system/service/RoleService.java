@@ -10,4 +10,6 @@ import java.util.List;
 public interface RoleService {
 
     List<RoleVO> listAll();
+    List<java.util.Map<String,Object>> catalog(boolean organization);
+    List<java.util.Map<String,Object>> history(Long userId);
 }

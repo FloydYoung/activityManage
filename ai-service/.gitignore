@@ -1,0 +1,9 @@
+# 本地敏感配置：只允许提交 .env.example
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/

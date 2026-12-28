@@ -1,0 +1,49 @@
+.empty {
+  padding: var(--space-2xl) var(--space-lg);
+  text-align: center;
+}
+
+.empty-art {
+  width: 144rpx;
+  height: 144rpx;
+  border-radius: 50%;
+  background-color: var(--color-neutral-light);
+  margin: 0 auto var(--space-md) auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 一张「卡片」的形状，暗示这里是列表区域 */
+.empty-sheet {
+  width: 64rpx;
+  height: 80rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-card);
+  border: 2rpx solid var(--color-border);
+  padding: var(--space-sm) 8rpx;
+  box-sizing: border-box;
+}
+
+.empty-line {
+  height: 6rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-border);
+  margin-bottom: 10rpx;
+}
+
+.empty-line-short {
+  width: 60%;
+  margin-bottom: 0;
+}
+
+.empty-text {
+  font-size: var(--fs-body);
+  color: var(--color-text-sub);
+}
+
+.empty-hint {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}

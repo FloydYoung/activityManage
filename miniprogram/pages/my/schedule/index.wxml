@@ -1,0 +1,93 @@
+<view class="page">
+
+  <!-- 工具条：课程数 + 导入入口 -->
+  <view class="card sched-bar">
+    <view class="sched-bar-info">
+      <view class="sched-bar-title">本学期课表</view>
+      <view class="sched-bar-sub" wx:if="{{courseCount}}">共 {{courseCount}} 门课程</view>
+      <view class="sched-bar-sub" wx:else>尚未导入课表</view>
+    </view>
+    <view
+      class="sched-bar-btn {{importing ? 'sched-bar-btn-disabled' : ''}}"
+      bindtap="onImport"
+    >{{importing ? '导入中…' : (courseCount ? '重新导入' : '导入课表')}}</view>
+  </view>
+
+  <view class="state-text" wx:if="{{loading && !courseCount}}">正在加载…</view>
+
+  <block wx:elif="{{errorMessage && !courseCount}}">
+    <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+  </block>
+
+  <empty-state
+    wx:elif="{{!courseCount}}"
+    text="尚未导入课表"
+    hint="从微信聊天记录中选择教务系统导出的课表文件（.xls / .xlsx / .html / .htm）"
+  />
+
+  <block wx:else>
+    <view class="sched-main">
+      <!-- 左侧节次列（固定在左侧，不随横向滚动移动） -->
+      <view class="sched-left">
+        <view class="sched-corner" style="height:{{headHeight}}rpx;">节次</view>
+        <view
+          class="sched-sec"
+          wx:for="{{sections}}"
+          wx:key="*this"
+          style="height:{{cellHeight}}rpx;line-height:{{cellHeight}}rpx;"
+        >第{{item}}节</view>
+      </view>
+
+      <!-- 右侧课表网格（横向滚动，星期标题与课程内容在同一画布内同步滚动） -->
+      <scroll-view class="sched-scroll" scroll-x style="height:{{canvasHeight}}rpx;">
+        <view class="sched-canvas" style="width:{{canvasWidth}}rpx;height:{{canvasHeight}}rpx;">
+          <view class="sched-head-row" style="height:{{headHeight}}rpx;">
+            <view
+              class="sched-day"
+              wx:for="{{weekdays}}"
+              wx:key="value"
+              style="width:{{cellWidth}}rpx;line-height:{{headHeight}}rpx;"
+            >{{item.label}}</view>
+          </view>
+
+          <view
+            class="sched-row"
+            wx:for="{{sections}}"
+            wx:key="*this"
+            style="height:{{cellHeight}}rpx;"
+          >
+            <view
+              class="sched-cell"
+              wx:for="{{weekdays}}"
+              wx:for-item="day"
+              wx:key="value"
+              style="width:{{cellWidth}}rpx;height:{{cellHeight}}rpx;"
+            ></view>
+          </view>
+
+          <!-- 课程块：与背景网格重叠；节次重叠的课程已合并为一块，不会相互覆盖 -->
+          <view
+            class="sched-block"
+            wx:for="{{blocks}}"
+            wx:key="key"
+            style="{{item.style}}"
+            data-key="{{item.key}}"
+            bindtap="onBlockTap"
+          >
+            <view class="sched-block-name">{{item.title}}</view>
+            <view class="sched-block-place ellipsis">{{item.placeText}}</view>
+            <view class="sched-block-teacher ellipsis">{{item.teacherText}}</view>
+            <view class="sched-block-foot">
+              <text class="sched-block-week">{{item.weeks}}</text>
+              <text class="sched-block-extra" wx:if="{{item.extra}}">{{item.extra}}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="sched-tip">左右滑动查看整周课程；点击课程格可查看完整信息（星期、节次、教师、教室、周次）</view>
+  </block>
+
+</view>

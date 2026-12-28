@@ -6,7 +6,12 @@ import com.xingong.activitymanage.system.entity.Major;
 import com.xingong.activitymanage.system.mapper.MajorMapper;
 import com.xingong.activitymanage.system.service.MajorService;
 import com.xingong.activitymanage.system.vo.MajorVO;
+import com.xingong.activitymanage.system.dto.MajorQuery;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.annotation.Transactional;
+import com.xingong.activitymanage.system.entity.Organization;
+import com.xingong.activitymanage.system.mapper.OrganizationMapper;
 
 import java.util.List;
 
@@ -18,47 +23,68 @@ public class MajorServiceImpl implements MajorService {
 
     private final MajorMapper majorMapper;
 
-    public MajorServiceImpl(MajorMapper majorMapper) {
+    private final OrganizationMapper organizations;
+
+    public MajorServiceImpl(MajorMapper majorMapper, OrganizationMapper organizations) {
         this.majorMapper = majorMapper;
+        this.organizations = organizations;
     }
 
     @Override
-    public List<MajorVO> list() {
-        return majorMapper.selectMajorList();
+    public List<MajorVO> list(MajorQuery query) {
+        return majorMapper.search(query);
     }
 
     @Override
     public MajorVO getById(Long id) {
-        Major major = majorMapper.selectById(id);
-        if (major == null) {
-            throw new BusinessException("专业不存在");
-        }
-        MajorVO vo = new MajorVO();
-        vo.setId(major.getId());
-        vo.setMajorCode(major.getMajorCode());
-        vo.setMajorName(major.getMajorName());
+        MajorVO vo = majorMapper.detail(id);
+        if (vo == null) throw new BusinessException("专业不存在");
         return vo;
     }
 
     @Override
+    @Transactional
     public Long add(MajorDTO dto) {
         Major major = new Major();
-        major.setMajorCode(dto.getMajorCode());
-        major.setMajorName(dto.getMajorName());
-        majorMapper.insert(major);
+        save(major, dto);
         return major.getId();
     }
 
     @Override
+    @Transactional
     public void update(Long id, MajorDTO dto) {
-        if (majorMapper.selectById(id) == null) {
-            throw new BusinessException("专业不存在");
+        Major major = majorMapper.lockById(id);
+        if (major == null) throw new BusinessException("专业不存在");
+        save(major, dto);
+    }
+
+    private void save(Major major, MajorDTO dto) {
+        Long orgId = dto.getOrganizationId();
+        if (orgId == null) {
+            if (major.getId() == null || major.getOrganizationId() != null)
+                throw new BusinessException("请选择专业所属学院或系");
+        } else {
+            Organization org = organizations.lockForMajor(orgId);
+            if (org == null || org.getStatus() != 1)
+                throw new BusinessException("所属组织不存在或已停用");
+            if ("DEPARTMENT".equals(org.getOrgType())) {
+                Organization college = org.getParentId() == null ? null : organizations.lockForMajor(org.getParentId());
+                if (college == null || !"COLLEGE".equals(college.getOrgType()) || college.getStatus() != 1)
+                    throw new BusinessException("系必须隶属于有效且启用的学院");
+            } else if (!"COLLEGE".equals(org.getOrgType())) {
+                throw new BusinessException("专业只能归属学院或系");
+            }
         }
-        Major major = new Major();
-        major.setId(id);
-        major.setMajorCode(dto.getMajorCode());
-        major.setMajorName(dto.getMajorName());
-        majorMapper.update(major);
+        major.setOrganizationId(orgId);
+        major.setMajorCode(dto.getMajorCode().trim());
+        major.setMajorName(dto.getMajorName().trim());
+        // 以数据库排序规则和唯一索引为准，同时处理并发新增。
+        try {
+            if (major.getId() == null) majorMapper.insert(major);
+            else majorMapper.update(major);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException("同一归属范围内已存在相同的专业编码或名称");
+        }
     }
 
     @Override

@@ -1,0 +1,321 @@
+<view class="page owner-reg-page">
+
+  <!-- 无权限：学生手动输入路径也不会渲染业务内容 -->
+  <block wx:if="{{forbidden}}">
+    <empty-state text="无权访问报名管理" hint="该功能仅对活动负责人开放" />
+  </block>
+
+  <block wx:else>
+    <!-- 首次加载 -->
+    <view class="state-text" wx:if="{{loading && !firstLoaded}}">正在加载…</view>
+
+    <!-- 活动列表加载失败 -->
+    <block wx:elif="{{activityError}}">
+      <empty-state text="{{activityError}}" hint="点击下方按钮重新加载" />
+      <view class="retry-btn" bindtap="onRetry">重新加载</view>
+    </block>
+
+    <!-- 负责人暂无可管理活动 -->
+    <block wx:elif="{{firstLoaded && !activities.length}}">
+      <empty-state text="暂无可管理的活动" hint="你成为活动负责人后，活动会出现在这里" />
+    </block>
+
+    <block wx:else>
+      <!-- 活动选择 + 筛选 -->
+      <view class="filter-card">
+        <view class="activity-row">
+          <view class="activity-label">当前活动</view>
+          <picker
+            class="activity-picker"
+            mode="selector"
+            range="{{activities}}"
+            range-key="label"
+            value="{{activityIndex}}"
+            bindchange="onActivityChange"
+          >
+            <view class="activity-value">
+              <text class="activity-name ellipsis">{{activityName || '请选择活动'}}</text>
+              <text class="activity-arrow">›</text>
+            </view>
+          </picker>
+        </view>
+        <view class="activity-meta" wx:if="{{activityMeta}}">{{activityMeta}}</view>
+
+        <scroll-view class="status-bar" scroll-x="{{true}}">
+          <view
+            class="status-chip {{activeStatus === item.key ? 'status-chip-active' : ''}}"
+            wx:for="{{statusTabs}}"
+            wx:key="key"
+            data-key="{{item.key}}"
+            bindtap="onStatusTap"
+          >{{item.label}}</view>
+        </scroll-view>
+
+        <scroll-view class="status-bar" scroll-x="{{true}}">
+          <view class="status-chip {{sourceType === item.key ? 'status-chip-active' : ''}}"
+            wx:for="{{sourceOptions}}" wx:key="key" data-key="{{item.key}}" bindtap="onSourceTap">{{item.label}}</view>
+        </scroll-view>
+        <view class="search-row">
+          <view class="search-box">
+            <view class="search-icon"></view>
+            <input
+              class="search-input"
+              type="text"
+              value="{{keyword}}"
+              placeholder="搜索学生姓名 / 学号"
+              placeholder-class="search-placeholder"
+              confirm-type="search"
+              bindinput="onKeywordInput"
+              bindconfirm="onKeywordConfirm"
+            />
+            <view class="search-clear" wx:if="{{keyword}}" bindtap="onClearKeyword">✕</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 报名统计（真实接口） -->
+      <view class="stats-card">
+        <view class="stats-head">
+          <text class="stats-title">报名概览</text>
+          <text wx:if="{{!statsLoading && !statsError}}">自动 {{stats.forcedCount || 0}} · 自主 {{stats.selfCount || 0}}</text>
+          <text class="stats-retry" wx:if="{{statsError}}" bindtap="onRetryStats">重新加载</text>
+        </view>
+        <view class="stats-loading" wx:if="{{statsLoading}}">统计加载中…</view>
+        <view class="stats-error" wx:elif="{{statsError}}">{{statsError}}</view>
+        <view class="stats-row" wx:else>
+          <view class="stat-item">
+            <view class="stat-value">{{stats.registered}}</view>
+            <view class="stat-label">有效报名</view>
+          </view>
+          <view class="stat-item">
+            <view class="stat-value stat-value-warning">{{stats.pending}}</view>
+            <view class="stat-label">待确认</view>
+          </view>
+          <view class="stat-item">
+            <view class="stat-value stat-value-muted">{{stats.cancelled}}</view>
+            <view class="stat-label">已取消</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 列表区 -->
+      <view class="list-head" wx:if="{{firstLoaded && list.length}}">
+        <text>报名记录</text>
+        <text class="list-count">共 {{total}} 条</text>
+      </view>
+
+      <view class="state-text" wx:if="{{loading && !list.length && !errorMessage}}">正在加载报名记录…</view>
+
+      <block wx:elif="{{errorMessage && !list.length}}">
+        <empty-state text="{{errorMessage}}" hint="点击下方按钮重新加载" />
+        <view class="retry-btn" bindtap="onRetry">重新加载</view>
+      </block>
+
+      <empty-state
+        wx:elif="{{firstLoaded && !list.length}}"
+        text="暂无报名记录"
+        hint="换一个状态或关键词试试"
+      />
+
+      <block wx:else>
+        <view
+          class="record-card"
+          wx:for="{{list}}"
+          wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="onRecordTap"
+          hover-class="record-card-hover"
+          hover-stay-time="80"
+        >
+          <view class="record-head">
+            <view class="record-student">
+              <text class="record-name">{{item.studentName}}</text>
+              <text class="record-no">{{item.studentNo}}</text>
+            </view>
+            <text class="{{item.statusClass}}">{{item.statusText}}</text>
+          </view>
+
+          <view class="record-activity ellipsis">活动：{{item.activityName}}</view>
+          <view class="record-meta ellipsis">{{item.majorClassText}}</view>
+
+          <view class="record-foot">
+            <text class="record-time">{{item.sourceText}}</text>
+            <text class="record-time">报名时间：{{item.registerTimeText}}</text>
+            <text class="{{item.checkinClass}}">{{item.checkinText}}</text>
+          </view>
+
+          <!-- 仅已确认且后端允许取消的记录显示；已签到/活动已结束等不显示 -->
+          <view class="record-action" wx:if="{{item.canCancel}}">
+            <text
+              class="record-cancel"
+              data-id="{{item.id}}"
+              catchtap="openCancelValid"
+            >取消报名</text>
+          </view>
+        </view>
+
+        <view class="list-footer" wx:if="{{list.length}}">
+          <text wx:if="{{loading}}">加载中…</text>
+          <text wx:elif="{{footerError}}" class="footer-retry" bindtap="onFooterRetry">加载失败，点击重试</text>
+          <text wx:elif="{{finished}}" class="footer-end">没有更多啦～</text>
+          <text wx:else>上拉加载更多</text>
+        </view>
+      </block>
+    </block>
+  </block>
+
+  <!-- 报名详情 -->
+  <view class="modal-mask" wx:if="{{detailVisible}}" bindtap="closeDetail" catchtouchmove="noop">
+    <view class="detail-sheet" catchtap="noop">
+      <view class="sheet-head">
+        <text class="sheet-title">报名详情</text>
+        <text class="sheet-close" bindtap="closeDetail">✕</text>
+      </view>
+
+      <scroll-view class="sheet-body" scroll-y="{{true}}">
+        <view class="detail-top">
+          <view class="detail-name">{{detail.studentName}}</view>
+          <text class="{{detail.statusClass}}">{{detail.statusText}}</text>
+        </view>
+        <view class="detail-no">学号 {{detail.studentNo}}</view>
+
+        <view class="detail-list">
+          <view class="detail-row">
+            <text class="detail-label">活动名称</text>
+            <text class="detail-value">{{detail.activityName}}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-label">专业</text>
+            <text class="detail-value">{{detail.majorName}}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-label">年级</text>
+            <text class="detail-value">{{detail.gradeName}}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-label">班级</text>
+            <text class="detail-value">{{detail.className}}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-label">报名时间</text>
+            <text class="detail-value">{{detail.registerTimeText}}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-label">报名状态</text>
+            <text class="detail-value">{{detail.statusText}}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-label">签到状态</text>
+            <text class="detail-value">{{detail.checkinText}}</text>
+          </view>
+          <view class="detail-row" wx:if="{{detail.checkTime}}">
+            <text class="detail-label">签到时间</text>
+            <text class="detail-value">{{detail.checkTimeText}}</text>
+          </view>
+          <view class="detail-row" wx:if="{{detail.confirmTime}}">
+            <text class="detail-label">确认时间</text>
+            <text class="detail-value">{{detail.confirmTimeText}}</text>
+          </view>
+          <view class="detail-row" wx:if="{{detail.status === 0}}">
+            <text class="detail-label">取消时间</text>
+            <text class="detail-value">{{detail.cancelTimeText}}</text>
+          </view>
+          <view class="detail-row" wx:if="{{detail.status === 0}}">
+            <text class="detail-label">取消原因</text>
+            <text class="detail-value">{{detail.cancelReasonText}}</text>
+          </view>
+        </view>
+
+        <view class="detail-note" wx:if="{{detail.pending}}">
+          该报名由活动延期产生，当前处于待确认状态，不占用名额。确认或取消均由后端重新校验。
+        </view>
+        <view class="detail-note" wx:elif="{{detail.status === 1}}">
+          <block wx:if="{{detail.canCancel}}">取消后将释放活动名额，报名变为「已取消」，强制报名不可自行恢复，普通报名按原规则处理。</block>
+          <block wx:else>{{detail.cancelBlockedText || '当前状态不可取消报名。'}}</block>
+        </view>
+        <view class="detail-note" wx:else>
+          该报名已取消，当前没有可执行的操作。
+        </view>
+      </scroll-view>
+
+      <view class="sheet-actions" wx:if="{{detail.pending}}">
+        <button
+          class="btn-ghost sheet-btn"
+          disabled="{{actionLoading}}"
+          bindtap="openCancelPending"
+        >取消报名</button>
+        <button
+          class="btn-primary sheet-btn"
+          disabled="{{actionLoading}}"
+          loading="{{actionLoading}}"
+          bindtap="onConfirmPending"
+        >确认参加</button>
+      </view>
+
+      <view class="sheet-actions" wx:elif="{{detail.status === 1 && detail.canCancel}}">
+        <button
+          class="btn-ghost sheet-btn"
+          data-id="{{detail.id}}"
+          disabled="{{validCancelLoading}}"
+          bindtap="openCancelValid"
+        >取消报名</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 取消待确认报名：原因必填，后端同样校验 -->
+  <view class="modal-mask" wx:if="{{cancelVisible}}" bindtap="closeCancelPending" catchtouchmove="noop">
+    <view class="cancel-dialog" catchtap="noop">
+      <view class="sheet-head">
+        <text class="sheet-title">取消待确认报名</text>
+        <text class="sheet-close" bindtap="closeCancelPending">✕</text>
+      </view>
+      <view class="cancel-student">{{detail.studentName}} · {{detail.studentNo}}</view>
+      <textarea
+        class="cancel-input"
+        value="{{cancelReason}}"
+        maxlength="500"
+        placeholder="请填写取消原因（必填，最多500字）"
+        placeholder-class="cancel-placeholder"
+        bindinput="onCancelReasonInput"
+        disabled="{{actionLoading}}"
+      />
+      <view class="cancel-count">{{cancelReason.length}}/500</view>
+      <view class="cancel-tip">取消后该报名变为已取消，是否成功以后端校验结果为准。</view>
+      <view class="cancel-actions">
+        <button class="btn-ghost cancel-btn" disabled="{{actionLoading}}" bindtap="closeCancelPending">返回</button>
+        <button class="btn-primary cancel-btn" disabled="{{actionLoading}}" loading="{{actionLoading}}" bindtap="submitCancelPending">确认取消</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 取消已确认报名：二次确认 + 原因必填，后端同样校验 -->
+  <view class="modal-mask" wx:if="{{validCancelVisible}}" bindtap="closeCancelValid" catchtouchmove="noop">
+    <view class="cancel-dialog" catchtap="noop">
+      <view class="sheet-head">
+        <text class="sheet-title">取消已报名记录</text>
+        <text class="sheet-close" bindtap="closeCancelValid">✕</text>
+      </view>
+      <view class="cancel-student">{{validCancelTarget.studentName}} · {{validCancelTarget.studentNo}}</view>
+      <view class="cancel-consequence">
+        取消后将释放活动名额，该报名变为「已取消」；此操作不可直接恢复，强制报名不可自行恢复，普通报名按原规则处理。
+      </view>
+      <textarea
+        class="cancel-input"
+        value="{{validCancelReason}}"
+        maxlength="500"
+        placeholder="请填写取消原因（必填，最多500字）"
+        placeholder-class="cancel-placeholder"
+        bindinput="onValidCancelReasonInput"
+        disabled="{{validCancelLoading}}"
+      />
+      <view class="cancel-count">{{validCancelReason.length}}/500</view>
+      <view class="cancel-tip">取消是否成功以服务端校验结果为准；失败时报名记录保持原状态。</view>
+      <view class="cancel-actions">
+        <button class="btn-ghost cancel-btn" disabled="{{validCancelLoading}}" bindtap="closeCancelValid">返回</button>
+        <button class="btn-primary cancel-btn" disabled="{{validCancelLoading}}" loading="{{validCancelLoading}}" bindtap="submitCancelValid">确认取消</button>
+      </view>
+    </view>
+  </view>
+
+</view>

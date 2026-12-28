@@ -10,6 +10,7 @@ public class EvaluationVO {
     private Long id;
     private Long registrationId;
     private Long activityId;
+    private String activityName;
     private Long studentId;
     private String studentName;
     private String studentNo;
@@ -39,6 +40,14 @@ public class EvaluationVO {
 
     public void setActivityId(Long activityId) {
         this.activityId = activityId;
+    }
+
+    public String getActivityName() {
+        return activityName;
+    }
+
+    public void setActivityName(String activityName) {
+        this.activityName = activityName;
     }
 
     public Long getStudentId() {

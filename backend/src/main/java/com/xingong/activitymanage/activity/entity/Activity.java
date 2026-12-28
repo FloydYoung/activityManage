@@ -8,6 +8,15 @@ import java.time.LocalDateTime;
 public class Activity {
 
     private Long id;
+    private boolean forceParticipation;
+    @jakarta.validation.constraints.Pattern(regexp="CHECK_IN_ONLY|CHECK_IN_OUT")
+    private String attendanceMode = "CHECK_IN_ONLY";
+    public String getAttendanceMode() { return attendanceMode; }
+    public void setAttendanceMode(String mode) { attendanceMode = mode == null ? "CHECK_IN_ONLY" : mode; }
+
+    public boolean isForceParticipation() { return forceParticipation; }
+    public void setForceParticipation(boolean forceParticipation) { this.forceParticipation = forceParticipation; }
+
     private String activityName;
     private Long typeId;
     private String description;
@@ -20,6 +29,9 @@ public class Activity {
     private Integer status;
     private Long creatorId;
     private String cancelReason;
+    private LocalDateTime archiveTime;
+    /** 活动海报文件ID（sys_file.id），空表示未设置海报 */
+    private Long posterFileId;
 
     public Long getId() {
         return id;
@@ -66,7 +78,7 @@ public class Activity {
     }
 
     public void setStartTime(LocalDateTime startTime) {
-        this.startTime = startTime;
+        this.startTime = startTime == null ? null : startTime.withSecond(0).withNano(0);
     }
 
     public LocalDateTime getEndTime() {
@@ -74,7 +86,7 @@ public class Activity {
     }
 
     public void setEndTime(LocalDateTime endTime) {
-        this.endTime = endTime;
+        this.endTime = endTime == null ? null : endTime.withSecond(0).withNano(0);
     }
 
     public LocalDateTime getSignupStartTime() {
@@ -82,7 +94,7 @@ public class Activity {
     }
 
     public void setSignupStartTime(LocalDateTime signupStartTime) {
-        this.signupStartTime = signupStartTime;
+        this.signupStartTime = signupStartTime == null ? null : signupStartTime.withSecond(0).withNano(0);
     }
 
     public LocalDateTime getSignupEndTime() {
@@ -90,7 +102,7 @@ public class Activity {
     }
 
     public void setSignupEndTime(LocalDateTime signupEndTime) {
-        this.signupEndTime = signupEndTime;
+        this.signupEndTime = signupEndTime == null ? null : signupEndTime.withSecond(0).withNano(0);
     }
 
     public Integer getMaxParticipants() {
@@ -123,5 +135,21 @@ public class Activity {
 
     public void setCancelReason(String cancelReason) {
         this.cancelReason = cancelReason;
+    }
+
+    public LocalDateTime getArchiveTime() {
+        return archiveTime;
+    }
+
+    public void setArchiveTime(LocalDateTime archiveTime) {
+        this.archiveTime = archiveTime;
+    }
+
+    public Long getPosterFileId() {
+        return posterFileId;
+    }
+
+    public void setPosterFileId(Long posterFileId) {
+        this.posterFileId = posterFileId;
     }
 }

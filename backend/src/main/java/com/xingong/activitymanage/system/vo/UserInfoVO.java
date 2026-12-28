@@ -8,11 +8,22 @@ import java.util.Set;
  */
 public class UserInfoVO {
 
+    private OrganizationContext organizationContext;
+
+    public OrganizationContext getOrganizationContext() { return organizationContext; }
+    public void setOrganizationContext(OrganizationContext value) { organizationContext = value; }
+
+    public String workspace;
+    public List<com.xingong.activitymanage.common.security.DynamicAccess.Grant> customGrants;
+    public Set<String> pagePermissions, actionPermissions;
+    public List<String> workspaces;
     private Long userId;
     private String username;
     private String realName;
     private List<String> roles;
     private Set<String> permissions;
+    /** 首次登录/管理员重置后必须先修改密码 */
+    private Boolean mustChangePassword;
 
     public Long getUserId() {
         return userId;
@@ -52,5 +63,13 @@ public class UserInfoVO {
 
     public void setPermissions(Set<String> permissions) {
         this.permissions = permissions;
+    }
+
+    public Boolean getMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(Boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
     }
 }

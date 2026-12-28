@@ -1,0 +1,57 @@
+{
+  "pages": [
+    "pages/login/index",
+    "pages/home/index",
+    "pages/attendance/result/index",
+    "pages/activity/list/index",
+    "pages/activity/detail/index",
+    "pages/mine/index",
+    "pages/notice/index",
+    "pages/notice/detail/index",
+    "pages/my/activity/index",
+    "pages/my/evaluation/index",
+    "pages/my/schedule/index",
+    "pages/my/tag/index",
+    "pages/my/profile/index",
+    "pages/my/growth/index",
+    "pages/my/password/index",
+    "pages/owner/registration/index",
+    "pages/owner/attendance/index",
+    "pages/owner/result/index"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTitleText": "高校学生活动管理系统",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f4f6fa"
+  },
+  "tabBar": {
+    "color": "#9aa1ac",
+    "selectedColor": "#69A9E8",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "assets/tabbar/home.png",
+        "selectedIconPath": "assets/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/activity/list/index",
+        "text": "活动",
+        "iconPath": "assets/tabbar/activity.png",
+        "selectedIconPath": "assets/tabbar/activity-active.png"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的",
+        "iconPath": "assets/tabbar/mine.png",
+        "selectedIconPath": "assets/tabbar/mine-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

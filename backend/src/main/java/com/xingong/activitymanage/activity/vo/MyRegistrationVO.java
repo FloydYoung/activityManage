@@ -1,5 +1,7 @@
 package com.xingong.activitymanage.activity.vo;
 
+import com.xingong.activitymanage.activity.constant.RegistrationStatus;
+
 import java.time.LocalDateTime;
 
 /**
@@ -11,6 +13,8 @@ public class MyRegistrationVO {
     private Integer status;
     private LocalDateTime registerTime;
     private LocalDateTime cancelTime;
+    private String cancelReason;
+    private LocalDateTime confirmTime;
 
     public Long getActivityId() {
         return activityId;
@@ -44,11 +48,24 @@ public class MyRegistrationVO {
         this.cancelTime = cancelTime;
     }
 
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public void setCancelReason(String cancelReason) {
+        this.cancelReason = cancelReason;
+    }
+
+    public LocalDateTime getConfirmTime() {
+        return confirmTime;
+    }
+
+    public void setConfirmTime(LocalDateTime confirmTime) {
+        this.confirmTime = confirmTime;
+    }
+
     /** 状态中文名（status 为空表示未报名） */
     public String getStatusName() {
-        if (status == null) {
-            return "未报名";
-        }
-        return status == 1 ? "已报名" : "已取消";
+        return RegistrationStatus.statusName(status);
     }
 }

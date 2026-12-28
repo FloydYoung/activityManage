@@ -3,6 +3,7 @@ package com.xingong.activitymanage.activity.controller;
 import com.xingong.activitymanage.activity.dto.EvaluationCreateDTO;
 import com.xingong.activitymanage.activity.dto.EvaluationQuery;
 import com.xingong.activitymanage.activity.service.EvaluationService;
+import com.xingong.activitymanage.activity.vo.EvaluationStatsVO;
 import com.xingong.activitymanage.activity.vo.EvaluationVO;
 import com.xingong.activitymanage.activity.vo.MyEvaluationVO;
 import com.xingong.activitymanage.common.annotation.RequiresRole;
@@ -45,9 +46,16 @@ public class EvaluationController {
         return Result.success(evaluationService.getMy(activityId));
     }
 
+    /** 评价统计（管理员/活动负责人）：评价人数、综合平均分、1~5 分分布 */
+    @GetMapping("/stats")
+    @RequiresRole(value={Constants.ROLE_ACTIVITY_OWNER},activityAdmin=true)
+    public Result<EvaluationStatsVO> stats(@PathVariable Long activityId) {
+        return Result.success(evaluationService.stats(activityId));
+    }
+
     /** 评价列表分页查询（管理员/活动负责人） */
     @GetMapping("/page")
-    @RequiresRole({Constants.ROLE_ADMIN, Constants.ROLE_ACTIVITY_OWNER})
+    @RequiresRole(value={Constants.ROLE_ACTIVITY_OWNER},activityAdmin=true)
     public Result<PageResult<EvaluationVO>> page(@PathVariable Long activityId, EvaluationQuery query) {
         query.setActivityId(activityId);
         return Result.success(evaluationService.page(query));

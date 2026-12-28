@@ -9,6 +9,9 @@ import java.util.List;
  */
 public interface TagService {
 
-    /** tagType 为空时查全部 */
+    /** 仅返回启用标签；tagType 为空时查全部 */
     List<TagVO> list(Integer tagType);
+
+    /** 按状态查询；status 为空时不过滤 */
+    List<TagVO> list(Integer tagType, Integer status);
 }
