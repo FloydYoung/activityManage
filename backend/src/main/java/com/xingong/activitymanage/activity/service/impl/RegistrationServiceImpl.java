@@ -588,19 +588,20 @@ public class RegistrationServiceImpl implements RegistrationService {
      */
     private List<String> qualificationFailures(Long activityId, StudentVO student, Long studentId) {
         List<String> failures = new ArrayList<>();
-        List<Long> majorIds = activityMapper.selectMajorConditionIds(activityId);
+        var requirements = activityMapper.requirementsByType(activityId);
+        List<Long> majorIds = requirements.getOrDefault("MAJOR", List.of());
         if (!majorIds.isEmpty() && !majorIds.contains(student.getMajorId())) {
             failures.add("你的专业不符合该活动报名要求");
         }
-        List<Long> gradeIds = activityMapper.selectGradeConditionIds(activityId);
+        List<Long> gradeIds = requirements.getOrDefault("GRADE", List.of());
         if (!gradeIds.isEmpty() && !gradeIds.contains(student.getGradeId())) {
             failures.add("你的年级不符合该活动报名要求");
         }
-        List<Long> classIds = activityMapper.selectClassConditionIds(activityId);
+        List<Long> classIds = requirements.getOrDefault("CLASS", List.of());
         if (!classIds.isEmpty() && !classIds.contains(student.getClassId())) {
             failures.add("你的班级不符合该活动报名要求");
         }
-        List<Long> skillIds = activityMapper.selectSkillConditionIds(activityId);
+        List<Long> skillIds = requirements.getOrDefault("SKILL", List.of());
         if (!skillIds.isEmpty()) {
             Set<Long> studentSkillTagIds = new HashSet<>(registrationMapper.selectStudentSkillTagIds(studentId));
             for (Long required : skillIds) {

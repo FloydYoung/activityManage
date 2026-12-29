@@ -336,26 +336,23 @@
 
     <!-- ==================== 报名条件 ==================== -->
 
-    <select id="selectMajorConditionIds" resultType="long">
-        SELECT major_id FROM activity_major_condition WHERE activity_id = #{activityId}
-    </select>
+    <delete id="clearRequirements">
+        DELETE FROM activity_requirement WHERE activity_id=#{activityId}
+    </delete>
 
-    <select id="selectGradeConditionIds" resultType="long">
-        SELECT grade_id FROM activity_grade_condition WHERE activity_id = #{activityId}
-    </select>
-
-    <select id="selectClassConditionIds" resultType="long">
-        SELECT class_id FROM activity_class_condition WHERE activity_id = #{activityId}
+    <select id="requirements" resultType="com.xingong.activitymanage.activity.mapper.ActivityMapper$Requirement">
+        SELECT requirement_type, target_key FROM activity_requirement
+        WHERE activity_id=#{activityId} ORDER BY requirement_type, target_key
     </select>
 
     <select id="selectSkillConditionIds" resultType="long">
-        SELECT tag_id FROM activity_skill_condition WHERE activity_id = #{activityId}
+        SELECT tag_id FROM activity_requirement WHERE requirement_type='SKILL' AND activity_id = #{activityId}
     </select>
 
     <!-- 条件名称：详情页直接展示名称，避免前端为拿名称去调 ADMIN 专属的字典接口 -->
     <select id="selectMajorConditionNames" resultType="string">
         SELECT m.major_name
-        FROM activity_major_condition c
+        FROM activity_requirement c
         INNER JOIN major m ON m.id = c.major_id
         WHERE c.activity_id = #{activityId}
         ORDER BY m.id
@@ -363,7 +360,7 @@
 
     <select id="selectGradeConditionNames" resultType="string">
         SELECT g.grade_name
-        FROM activity_grade_condition c
+        FROM activity_requirement c
         INNER JOIN grade g ON g.id = c.grade_id
         WHERE c.activity_id = #{activityId}
         ORDER BY g.id
@@ -371,7 +368,7 @@
 
     <select id="selectClassConditionNames" resultType="string">
         SELECT sc.class_name
-        FROM activity_class_condition c
+        FROM activity_requirement c
         INNER JOIN student_class sc ON sc.id = c.class_id
         WHERE c.activity_id = #{activityId}
         ORDER BY sc.id
@@ -379,7 +376,7 @@
 
     <select id="selectSkillConditionNames" resultType="string">
         SELECT t.tag_name
-        FROM activity_skill_condition c
+        FROM activity_requirement c
         INNER JOIN tag t ON t.id = c.tag_id
         WHERE c.activity_id = #{activityId}
         ORDER BY t.sort_order, t.id
@@ -388,7 +385,7 @@
     <select id="selectSkillConditionTags" resultType="com.xingong.activitymanage.activity.vo.TagVO">
         SELECT t.id, t.tag_name, t.tag_type, t.category_id, ca.category_name,
                ca.sort_order AS category_sort_order, t.sort_order, t.status
-        FROM activity_skill_condition c
+        FROM activity_requirement c
         INNER JOIN tag t ON t.id = c.tag_id
         LEFT JOIN tag_category ca ON ca.id = t.category_id
         WHERE c.activity_id = #{activityId}
@@ -413,28 +410,28 @@
     </select>
 
     <insert id="insertMajorConditions">
-        INSERT INTO activity_major_condition (activity_id, major_id) VALUES
+        INSERT INTO activity_requirement (activity_id, major_id) VALUES
         <foreach collection="ids" item="item" separator=",">
             (#{activityId}, #{item})
         </foreach>
     </insert>
 
     <insert id="insertGradeConditions">
-        INSERT INTO activity_grade_condition (activity_id, grade_id) VALUES
+        INSERT INTO activity_requirement (activity_id, grade_id) VALUES
         <foreach collection="ids" item="item" separator=",">
             (#{activityId}, #{item})
         </foreach>
     </insert>
 
     <insert id="insertClassConditions">
-        INSERT INTO activity_class_condition (activity_id, class_id) VALUES
+        INSERT INTO activity_requirement (activity_id, class_id) VALUES
         <foreach collection="ids" item="item" separator=",">
             (#{activityId}, #{item})
         </foreach>
     </insert>
 
     <insert id="insertSkillConditions">
-        INSERT INTO activity_skill_condition (activity_id, tag_id) VALUES
+        INSERT INTO activity_requirement (activity_id, tag_id) VALUES
         <foreach collection="ids" item="item" separator=",">
             (#{activityId}, #{item})
         </foreach>
@@ -452,19 +449,19 @@
     </delete>
 
     <delete id="deleteMajorConditions">
-        DELETE FROM activity_major_condition WHERE activity_id = #{activityId}
+        DELETE FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id = #{activityId}
     </delete>
 
     <delete id="deleteGradeConditions">
-        DELETE FROM activity_grade_condition WHERE activity_id = #{activityId}
+        DELETE FROM activity_requirement WHERE requirement_type='GRADE' AND activity_id = #{activityId}
     </delete>
 
     <delete id="deleteClassConditions">
-        DELETE FROM activity_class_condition WHERE activity_id = #{activityId}
+        DELETE FROM activity_requirement WHERE requirement_type='CLASS' AND activity_id = #{activityId}
     </delete>
 
     <delete id="deleteSkillConditions">
-        DELETE FROM activity_skill_condition WHERE activity_id = #{activityId}
+        DELETE FROM activity_requirement WHERE requirement_type='SKILL' AND activity_id = #{activityId}
     </delete>
 
     <!-- ==================== 条件 ID 校验 ==================== -->
@@ -542,7 +539,7 @@
     </select>
 
     <select id="targetLabels" resultType="com.xingong.activitymanage.activity.mapper.ActivityMapper$TargetLabel">
-        SELECT activity_id,scope_type,organization_name_snapshot AS name FROM activity_participation_scope
+        SELECT activity_id,scope_type,organization_name_snapshot AS name FROM participation_scope
         WHERE activity_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
         ORDER BY id
     </select>

@@ -29,15 +29,15 @@ public interface ApprovalMapper {
     @Select("SELECT * FROM approval_staff")
     List<Map<String,Object>> allStaff();
 
-    String RULE="SELECT id,CAST(definition AS CHAR CHARACTER SET utf8mb4) definition,rule_name name,sort_order priority FROM activity_approval_rule ";
+    String RULE="SELECT id,CAST(definition AS CHAR CHARACTER SET utf8mb4) definition,rule_name name,sort_order priority FROM wf_admin_rule ";
     @Select(RULE+"ORDER BY sort_order,id")
     List<Definition> rules();
     String MATCH_RULE=RULE+"""
         WHERE enabled=1 AND organization_type=#{type}
-        AND (COALESCE(JSON_TYPE(JSON_EXTRACT(definition,'$.organizationId')),'NULL')='NULL' OR JSON_EXTRACT(definition,'$.organizationId')=#{organizationId})
+        AND (organization_id IS NULL OR organization_id=#{organizationId})
         AND (activity_type_id IS NULL OR activity_type_id=#{activityType})
         AND min_budget<=#{amount} AND (max_budget IS NULL OR max_budget>#{amount})
-        ORDER BY sort_order,activity_type_id IS NULL,(COALESCE(JSON_TYPE(JSON_EXTRACT(definition,'$.organizationId')),'NULL')='NULL')
+        ORDER BY sort_order,activity_type_id IS NULL,(organization_id IS NULL)
         """;
     @Select(MATCH_RULE+" LIMIT 2")
     List<Definition> candidates(@Param("type") String type,@Param("organizationId") Long organizationId,
@@ -46,11 +46,9 @@ public interface ApprovalMapper {
     List<Definition> lockCandidates(@Param("type") String type,@Param("organizationId") Long organizationId,
             @Param("activityType") Long activityType,@Param("amount") BigDecimal amount);
 
-    String VALUES="rule_name=#{rule.name},organization_type=#{rule.type},activity_type_id=#{rule.activityTypeId},"
-        +"min_budget=#{rule.min},max_budget=#{rule.max},sort_order=#{rule.priority},enabled=#{rule.enabled},definition=#{json}";
-    @Insert("INSERT INTO activity_approval_rule SET "+VALUES)
+    @Insert("INSERT INTO workflow_rule(domain,definition,create_time,update_time) VALUES('ADMIN',#{json},NOW(),NOW())")
     void addRule(ApprovalRule rule,String json);
-    @Update("UPDATE activity_approval_rule SET "+VALUES+" WHERE id=#{rule.id}")
+    @Update("UPDATE workflow_rule SET definition=#{json},revision=revision+1 WHERE id=#{rule.id} AND domain='ADMIN'")
     int updateRule(ApprovalRule rule,String json);
 
     @Select("SELECT id,parent_id,org_name,org_type FROM organization WHERE id=#{id} AND status=1 FOR SHARE")
@@ -85,38 +83,44 @@ public interface ApprovalMapper {
     List<Actor> actors(Long org,Long creator,boolean global);
 
     @Insert("""
-        INSERT INTO activity_approval_instance(application_id,application_version,rule_id,rule_snapshot,allow_withdraw,allow_global,current_step)
-        VALUES(#{h.id},#{h.revision},#{d.id},#{d.definition},#{r.allowWithdraw},#{r.allowGlobal},1)
+        INSERT INTO workflow_instance(kind,stage,submitter_id,host_id,application_id,application_version,rule_id,rule_snapshot,allow_withdraw,allow_global,current_step)
+        VALUES('ADMIN','PENDING_APPROVAL',#{h.creatorId},#{h.hostOrganizationId},#{h.id},#{h.revision},#{d.id},#{d.definition},#{r.allowWithdraw},#{r.allowGlobal},1)
         """)
     @Options(useGeneratedKeys=true,keyProperty="flow.id")
     void start(ApplicationMapper.Header h,Definition d,ApprovalRule r,Flow flow);
 
     @Insert("""
-        INSERT INTO activity_approval_node(instance_id,organization_id,organization_name,node_name,node_sequence,node_status)
-        VALUES(#{flow},#{org.id},#{org.name},#{name},#{step},IF(#{step}=1,'PENDING','WAITING'))
+        INSERT INTO workflow_node(kind,instance_id,organization_id,organization_name,node_name,node_sequence,node_status)
+        VALUES('ADMIN',#{flow},#{org.id},#{org.name},#{name},#{step},IF(#{step}=1,'PENDING','WAITING'))
         """)
     void node(Long flow,Org org,String name,int step);
 
-    String ACTIVE="SELECT id,application_version,current_step,allow_withdraw,allow_global FROM activity_approval_instance WHERE application_id=#{id} AND approval_status='PENDING_APPROVAL'";
+    @Insert("""
+        INSERT INTO workflow_record(instance_id,approver_id,action)
+        SELECT #{flow},#{creator},IF(EXISTS(SELECT 1 FROM wf_admin_flow WHERE application_id=#{app} AND id<>#{flow}),'RESUBMIT','SUBMIT')
+        """)
+    int submitted(Long flow,Long creator,Long app);
+
+    String ACTIVE="SELECT id,application_version,current_step,allow_withdraw,allow_global FROM wf_admin_flow WHERE application_id=#{id} AND approval_status='PENDING_APPROVAL'";
     @Select(ACTIVE) Flow active(Long id);
     @Select(ACTIVE+" FOR UPDATE") Flow lock(Long id);
-    @Select("SELECT id,organization_id,organization_name,node_name,node_sequence,node_status FROM activity_approval_node WHERE instance_id=#{flow} AND node_sequence=#{step}")
+    @Select("SELECT id,organization_id,organization_name,node_name,node_sequence,node_status FROM wf_admin_step WHERE instance_id=#{flow} AND node_sequence=#{step}")
     Node step(Long flow,int step);
 
-    @Update("UPDATE activity_approval_node SET node_status=#{status},process_time=NOW() WHERE id=#{id} AND node_status='PENDING'")
+    @Update("UPDATE wf_admin_step SET node_status=#{status},process_time=NOW() WHERE id=#{id} AND node_status='PENDING'")
     int decide(Long id,String status);
     @Insert("""
-        INSERT INTO activity_approval_record(node_id,approver_id,approver_name,action,opinion)
-        SELECT #{node},id,COALESCE(NULLIF(real_name,''),username),#{action},#{opinion} FROM sys_user WHERE id=#{user}
+        INSERT INTO workflow_record(instance_id,node_id,approver_id,approver_name,action,opinion)
+        SELECT (SELECT instance_id FROM wf_admin_step WHERE id=#{node}),#{node},id,COALESCE(NULLIF(real_name,''),username),#{action},#{opinion} FROM sys_user WHERE id=#{user}
         """)
     int log(Long node,Long user,String action,String opinion);
-    @Update("UPDATE activity_approval_node SET node_status='PENDING' WHERE id=#{id} AND node_status='WAITING'")
+    @Update("UPDATE wf_admin_step SET node_status='PENDING' WHERE id=#{id} AND node_status='WAITING'")
     int activate(Long id);
-    @Update("UPDATE activity_approval_instance SET current_step=current_step+1 WHERE id=#{id} AND current_step=#{step} AND approval_status='PENDING_APPROVAL'")
+    @Update("UPDATE workflow_instance SET revision=revision+1,current_step=current_step+1 WHERE kind='ADMIN' AND id=#{id} AND current_step=#{step} AND stage='PENDING_APPROVAL'")
     int next(Long id,int step);
-    @Update("UPDATE activity_approval_node SET node_status='CANCELLED' WHERE instance_id=#{id} AND node_status='WAITING'")
+    @Update("UPDATE wf_admin_step SET node_status='CANCELLED' WHERE instance_id=#{id} AND node_status='WAITING'")
     void cancel(Long id);
-    @Update("UPDATE activity_approval_instance SET approval_status=#{status},current_step=NULL,finish_time=NOW() WHERE id=#{id} AND approval_status='PENDING_APPROVAL'")
+    @Update("UPDATE workflow_instance SET revision=revision+1,stage=#{status},current_step=NULL,finish_time=NOW() WHERE kind='ADMIN' AND id=#{id} AND stage='PENDING_APPROVAL'")
     int finish(Long id,String status);
     @Update("UPDATE activity_application SET application_status=#{status} WHERE id=#{id} AND revision=#{revision} AND application_status='PENDING_APPROVAL'")
     int finishApplication(Long id,int revision,String status);
@@ -127,16 +131,16 @@ public interface ApprovalMapper {
         SELECT i.application_version version,i.approval_status flowStatus,i.submit_time submitted,
           n.id nodeId,n.node_name nodeName,n.organization_name orgName,n.node_status nodeStatus,
           n.node_sequence step,n.process_time processed,r.approver_name actor,r.action,r.opinion
-        FROM activity_approval_instance i JOIN activity_approval_node n ON n.instance_id=i.id
-        LEFT JOIN activity_approval_record r ON r.node_id=n.id
+        FROM wf_admin_flow i JOIN wf_admin_step n ON n.instance_id=i.id
+        LEFT JOIN wf_admin_decision r ON r.node_id=n.id
         WHERE i.application_id=#{id} ORDER BY i.application_version DESC,n.node_sequence
         """)
     List<Map<String,Object>> progress(Long id);
 
     String INBOX_HEAD="SELECT a.id,a.host_organization_id,a.title,a.application_no,a.submit_time,a.revision,a.creator_id,NULL AS total_budget,a.force_participation,o.org_name host_name,u.real_name creator_name,t.type_name,n.node_name node_name,n.organization_name node_org FROM activity_application a JOIN organization o ON o.id=a.host_organization_id JOIN sys_user u ON u.id=a.creator_id LEFT JOIN activity_type t ON t.id=a.activity_type_id ";
     @Select("<script>"+INBOX_HEAD+"""
-        JOIN activity_approval_instance i ON i.application_id=a.id AND i.application_version=a.revision
-        JOIN activity_approval_node n ON n.instance_id=i.id AND n.node_sequence=i.current_step
+        JOIN wf_admin_flow i ON i.application_id=a.id AND i.application_version=a.revision
+        JOIN wf_admin_step n ON n.instance_id=i.id AND n.node_sequence=i.current_step
         WHERE i.approval_status='PENDING_APPROVAL' AND a.application_status='PENDING_APPROVAL'
           AND n.node_status='PENDING' AND a.creator_id!=#{user}
           AND ((#{global} AND i.allow_global=1) OR n.organization_id=#{current}

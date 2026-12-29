@@ -33,11 +33,11 @@ public interface ApplicationMapper {
     @Update("UPDATE activity_application SET force_participation=#{forced} WHERE id=#{id} AND application_status='DRAFT'")
     void setParticipation(@Param("id") Long id,@Param("forced") boolean forced);
 
-    @Delete("DELETE FROM activity_application_participation_scope WHERE application_id=#{id}")
+    @Delete("DELETE FROM participation_scope WHERE application_id=#{id}")
     void clearScopes(Long id);
 
     @Insert("""
-        <script>INSERT INTO activity_application_participation_scope
+        <script>INSERT INTO participation_scope
         (application_id,scope_type,organization_id,class_id,organization_name_snapshot) VALUES
         <foreach collection="rows" item="r" separator=",">
           (#{id},#{r.scopeType},#{r.organizationId},#{r.classId},#{r.name})
@@ -46,7 +46,7 @@ public interface ApplicationMapper {
     void saveScopes(@Param("id") Long id,@Param("rows") List<ApplicationForm.Target> rows);
 
     @Insert("""
-        <script>INSERT INTO activity_participation_scope
+        <script>INSERT INTO participation_scope
         (activity_id,scope_type,organization_id,class_id,organization_name_snapshot) VALUES
         <foreach collection="rows" item="r" separator=",">
           (#{id},#{r.scopeType},#{r.organizationId},#{r.classId},#{r.name})

@@ -77,27 +77,10 @@
           <span v-if="data.budgetVisible">当前申请 ¥ {{ total }}</span>
           <span v-if="form.needsFunding && data.finance.status==='APPROVED' && data.finance.approved!=null">最近核定 ¥ {{ data.finance.approved }}</span>
         </div>
-        <el-table v-if="data.finance.nodes?.length" :data="data.finance.nodes" stripe>
-          <el-table-column prop="version" label="财务版本" width="90"/>
-          <el-table-column prop="org_name" label="组织"/>
-          <el-table-column prop="step_name" label="审批节点"/>
-          <el-table-column label="进度"><template #default="{row}">{{nodeStates[row.stage]}}</template></el-table-column>
-          <el-table-column prop="actor" label="办理人"/>
-          <el-table-column prop="opinion" label="审批意见"/>
-        </el-table>
+        <WorkflowProgress v-if="data.finance.nodes?.length" :rows="data.finance.nodes" financial :states="nodeStates" :format-time="time" />
       </el-card>
       <el-card v-if="data.progress?.length" header="行政审批进度与意见">
-        <el-table :data="data.progress" stripe>
-          <el-table-column label="版本" prop="version" width="70"/>
-          <el-table-column label="审批组织" prop="orgName"/>
-          <el-table-column label="节点"><template #default="{row}">{{row.step}} · {{row.nodeName}}</template></el-table-column>
-          <el-table-column label="状态"><template #default="{row}">
-            <el-tag :type="row.nodeStatus==='PENDING'?'warning':'info'">{{nodeStates[row.nodeStatus]}}</el-tag>
-          </template></el-table-column>
-          <el-table-column label="办理人" prop="actor"/>
-          <el-table-column label="意见" prop="opinion" min-width="160"/>
-          <el-table-column label="办理时间" width="175"><template #default="{row}">{{time(row.processed)}}</template></el-table-column>
-        </el-table>
+        <WorkflowProgress :rows="data.progress" :states="nodeStates" :format-time="time" />
       </el-card>
       <el-form label-position="top" :disabled="!editing">
         <el-card header="基本信息与主承办组织">
@@ -244,6 +227,7 @@
   </div>
 </template>
 <script setup>
+import WorkflowProgress from './WorkflowProgress.vue'
 import { cleanPlan } from '../ai/planContent'
 import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

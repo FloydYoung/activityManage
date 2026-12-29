@@ -23,11 +23,13 @@ import java.time.LocalDate;
 @Transactional(isolation=Isolation.READ_COMMITTED)
 public class ExpenseService {
     private final FundService funds;
+    private final com.xingong.activitymanage.workflow.WorkflowService workflow;
     private final JdbcTemplate db;
     private final ApplicationFiles files;
     private final ActivityMapper activities;
     private final ObjectMapper json;
     public ExpenseService(FundService funds,JdbcTemplate db,ApplicationFiles files,ActivityMapper activities,ObjectMapper json){
+        this.workflow=new com.xingong.activitymanage.workflow.WorkflowService(db);
         this.funds=funds;this.db=db;this.files=files;this.activities=activities;this.json=json;
     }
     static String field(JsonNode n,String key){
@@ -103,7 +105,7 @@ public class ExpenseService {
     // 调用方须先通过同一台账的访问校验。按台账一次读取审批和发票占用。
     // Approval of one document grants access only to that document and its supporting evidence.
     private static final String REVIEWABLE="""
-        AND EXISTS (SELECT 1 FROM activity_expense_step s
+        AND EXISTS (SELECT 1 FROM wf_expense_step s
           JOIN activity_expense source_doc ON source_doc.id=s.doc AND source_doc.fund_id=e.fund_id
           LEFT JOIN activity_invoice_link l ON l.claim_id=s.doc
           WHERE s.org_id=? AND s.stage NOT IN ('WAITING','CANCELLED')
@@ -118,9 +120,9 @@ public class ExpenseService {
         var docs=db.queryForList(DOCS+" "+(full?"":REVIEWABLE)+" ORDER BY e.id DESC",
                 full?new Object[]{fund}:new Object[]{fund,funds.org()});
         var byDoc=db.queryForList("""
-            SELECT s.*,o.org_name,u.real_name reviewer FROM activity_expense_step s
+            SELECT s.*,o.org_name,u.real_name reviewer FROM wf_expense_step s
             JOIN activity_expense e ON e.id=s.doc JOIN organization o ON o.id=s.org_id
-            LEFT JOIN sys_user u ON u.id=s.actor WHERE e.fund_id=? ORDER BY s.id
+            LEFT JOIN sys_user u ON u.id=s.actor WHERE e.fund_id=? ORDER BY s.doc,s.node_sequence
             """,fund).stream().collect(java.util.stream.Collectors.groupingBy(s->id(s,"doc")));
         var reserved=new HashMap<Long,BigDecimal>();
         db.queryForList("""
@@ -149,18 +151,15 @@ public class ExpenseService {
     }
     private void route(long fund,long doc,long host,long activity,BigDecimal value){
         var a=funds.one("SELECT a.type_id,o.org_type FROM activity a JOIN organization o ON o.id=? AND o.status=1 WHERE a.id=?",host,activity);
-        var rule=funds.choose(a.get("org_type").toString(),id(a,"type_id"),value);
+        var rule=funds.choose(a.get("org_type").toString(),id(a,"type_id"),value,host);
+        long flow=workflow.expense(doc,funds.uid(),host,rule.id(),funds.encode(rule));
+        int seq=0;
         boolean first=true;
         for(var step:rule.rule().steps()){
-            Long cursor=step.organizationId()==null?host:step.organizationId();
-            for(int i=0;i<3 && cursor!=null;i++){
-                var org=funds.one("SELECT parent_id,org_type FROM organization WHERE id=? AND status=1",cursor);
-                if(step.type().equals(org.get("org_type")))break;
-                cursor=step.organizationId()==null?(Long)org.get("parent_id"):null;
-            }
-            check(cursor!=null,"审批路线无匹配组织");
+            var org=funds.approvalOrg(host,step.organizationId(),step.type(),step.name());
+            Long cursor=(Long)org.get("id");
             var users=funds.recipients(cursor,funds.uid(),funds.uid());
-            funds.update("INSERT INTO activity_expense_step(doc,org_id,title,stage) VALUES(?,?,?,?)",doc,cursor,step.name(),first?"PENDING":"WAITING");
+            workflow.step(flow,++seq,step.name(),cursor,org.get("org_name"));
             if(first)funds.notice(fund,users,"EXPENSE_PENDING","采购或报销待审批 #"+doc);
             first=false;
         }
@@ -311,21 +310,17 @@ public class ExpenseService {
             }
             case "APPROVE","RETURN","REJECT" -> {
                 check("PENDING".equals(stage) && funds.has(APPROVER) && funds.uid()!=id(d,"creator"),"无权审批或不能自审");
-                var step=funds.one("SELECT id FROM activity_expense_step WHERE doc=? AND org_id=? AND stage='PENDING' FOR UPDATE",doc,funds.org());
+                var step=funds.one("SELECT id,instance_id FROM wf_expense_step WHERE doc=? AND org_id=? AND stage='PENDING' FOR UPDATE",doc,funds.org());
                 boolean pass=op.equals("APPROVE");
                 var value=pass?decimal(form,"amount",true):BigDecimal.ZERO;
                 check(value.compareTo(amount(d,"requested"))<=0,"核定超过申请金额");
                 String opinion=field(form,"opinion");
                 String decision=pass?"APPROVED":op.equals("RETURN")?"RETURNED":"REJECTED";
-                funds.update("UPDATE activity_expense_step SET stage=?,actor=?,opinion=?,amount=?,handled=NOW() WHERE id=? AND stage='PENDING'",decision,funds.uid(),opinion,value,step.get("id"));
-                var next=db.queryForList("SELECT * FROM activity_expense_step WHERE doc=? AND stage='WAITING' ORDER BY id LIMIT 1",doc);
-                if(pass && !next.isEmpty()){
-                    var n=next.get(0);
-                    var users=funds.recipients(id(n,"org_id"),id(d,"creator"),id(d,"creator"));
-                    funds.update("UPDATE activity_expense_step SET stage='PENDING' WHERE id=?",n.get("id"));
+                Long next=workflow.decide(id(step,"instance_id"),id(step,"id"),funds.org(),funds.uid(),op,opinion,value);
+                if(next!=null){
+                    var users=funds.recipients(next,id(d,"creator"),id(d,"creator"));
                     funds.notice(fund,users,"EXPENSE_PENDING","待审批单据 #"+doc);
                 }else{
-                    db.update("UPDATE activity_expense_step SET stage='CANCELLED' WHERE doc=? AND stage='WAITING'",doc);
                     funds.update("UPDATE activity_expense SET stage=?,approved=? WHERE id=? AND stage='PENDING'",decision,value,doc);
                     if(purchase)reserve(fund,value.subtract(amount(d,"requested")));
                     else distribute(doc,value,false);

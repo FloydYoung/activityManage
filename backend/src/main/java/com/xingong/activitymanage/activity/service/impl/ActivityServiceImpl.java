@@ -721,8 +721,9 @@ public class ActivityServiceImpl implements ActivityService {
         // ---------- 报名条件 ----------
         // 条件列表非 null 不等于条件发生变化：只有 applyConditionChange 返回 true
         // （集合内容真的不同）才触发资格复核和「报名条件已调整」通知。
+        var requirements = activityMapper.requirementsByType(id);
         boolean majorChanged = applyConditionChange(id, batchNo, reason, dto.getMajorIds(), "major_condition",
-                activityMapper.selectMajorConditionIds(id),
+                requirements.getOrDefault("MAJOR", List.of()),
                 ids -> {
                     if (ids != null && !ids.isEmpty()) {
                         validateRefs("专业", ids, activityMapper.countMajors(ids));
@@ -732,7 +733,7 @@ public class ActivityServiceImpl implements ActivityService {
                 ids -> activityMapper.insertMajorConditions(id, ids));
 
         boolean gradeChanged = applyConditionChange(id, batchNo, reason, dto.getGradeIds(), "grade_condition",
-                activityMapper.selectGradeConditionIds(id),
+                requirements.getOrDefault("GRADE", List.of()),
                 ids -> {
                     if (ids != null && !ids.isEmpty()) {
                         validateRefs("年级", ids, activityMapper.countGrades(ids));
@@ -742,7 +743,7 @@ public class ActivityServiceImpl implements ActivityService {
                 ids -> activityMapper.insertGradeConditions(id, ids));
 
         boolean classChanged = applyConditionChange(id, batchNo, reason, dto.getClassIds(), "class_condition",
-                activityMapper.selectClassConditionIds(id),
+                requirements.getOrDefault("CLASS", List.of()),
                 ids -> {
                     if (ids != null && !ids.isEmpty()) {
                         validateRefs("班级", ids, activityMapper.countClasses(ids));
@@ -752,7 +753,7 @@ public class ActivityServiceImpl implements ActivityService {
                 ids -> activityMapper.insertClassConditions(id, ids));
 
         boolean skillChanged = applyConditionChange(id, batchNo, reason, dto.getSkillIds(), "skill_condition",
-                activityMapper.selectSkillConditionIds(id),
+                requirements.getOrDefault("SKILL", List.of()),
                 ids -> {
                     if (ids != null && !ids.isEmpty()) {
                         validateRefs("技能标签", ids, activityMapper.countSkillTags(ids));
@@ -1293,10 +1294,11 @@ public class ActivityServiceImpl implements ActivityService {
 
     private ActivityConditionVO buildConditions(Long activityId) {
         ActivityConditionVO vo = new ActivityConditionVO();
-        vo.setMajorIds(activityMapper.selectMajorConditionIds(activityId));
-        vo.setGradeIds(activityMapper.selectGradeConditionIds(activityId));
-        vo.setClassIds(activityMapper.selectClassConditionIds(activityId));
-        vo.setSkillIds(activityMapper.selectSkillConditionIds(activityId));
+        var requirements = activityMapper.requirementsByType(activityId);
+        vo.setMajorIds(requirements.getOrDefault("MAJOR", List.of()));
+        vo.setGradeIds(requirements.getOrDefault("GRADE", List.of()));
+        vo.setClassIds(requirements.getOrDefault("CLASS", List.of()));
+        vo.setSkillIds(requirements.getOrDefault("SKILL", List.of()));
         // 同时给出名称：详情页据此直接展示，无需再调仅 ADMIN 可用的字典接口
         vo.setMajorNames(activityMapper.selectMajorConditionNames(activityId));
         vo.setGradeNames(activityMapper.selectGradeConditionNames(activityId));
@@ -1408,9 +1410,6 @@ public class ActivityServiceImpl implements ActivityService {
         }
     }
     private void clearRequirements(Long id) {
-        activityMapper.deleteMajorConditions(id);
-        activityMapper.deleteGradeConditions(id);
-        activityMapper.deleteClassConditions(id);
-        activityMapper.deleteSkillConditions(id);
+        activityMapper.clearRequirements(id);
     }
 }

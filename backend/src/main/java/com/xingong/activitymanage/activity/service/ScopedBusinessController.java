@@ -95,8 +95,8 @@ public class ScopedBusinessController {
         var args=new HashMap<String,Object>();args.put("id",id);
         return Result.success(db.queryForList("""
             SELECT i.application_version,i.approval_status,i.current_step,n.node_name,n.node_status,n.process_time,r.action,r.create_time
-            FROM activity_approval_instance i LEFT JOIN activity_approval_node n ON n.instance_id=i.id
-            LEFT JOIN activity_approval_record r ON r.node_id=n.id WHERE i.application_id IN (SELECT p.id
+            FROM wf_admin_flow i LEFT JOIN wf_admin_step n ON n.instance_id=i.id
+            LEFT JOIN wf_admin_decision r ON r.node_id=n.id WHERE i.application_id IN (SELECT p.id
             """+applications("application:history",args)+" AND p.id=:id) ORDER BY i.id,n.node_sequence,r.id",args));
     }
 

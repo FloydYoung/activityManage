@@ -142,7 +142,7 @@ class ActivityInterestTagTest {
         setAuth(userId);
         long tagId = createTag("P19兴趣标签" + SEQ.incrementAndGet(), 1, 1, 1);
         long beforeSkill = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activity_skill_condition", Long.class);
+                "SELECT COUNT(*) FROM activity_requirement WHERE requirement_type='SKILL'", Long.class);
         long beforeStudentTag = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM student_tag", Long.class);
 
         String name = "P19活动" + SEQ.incrementAndGet();
@@ -154,7 +154,7 @@ class ActivityInterestTagTest {
         assertEquals(1, detail.getInterestTags().size());
         assertEquals(tagId, detail.getInterestTags().get(0).getId());
         assertEquals(beforeSkill, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activity_skill_condition", Long.class),
+                "SELECT COUNT(*) FROM activity_requirement WHERE requirement_type='SKILL'", Long.class),
                 "兴趣标签不得写入活动技能条件");
         assertEquals(beforeStudentTag, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM student_tag", Long.class),
@@ -237,7 +237,7 @@ class ActivityInterestTagTest {
         String beforeDescription = jdbcTemplate.queryForObject(
                 "SELECT description FROM activity WHERE id=?", String.class, activityId);
         long beforeSkill = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activity_skill_condition", Long.class);
+                "SELECT COUNT(*) FROM activity_requirement WHERE requirement_type='SKILL'", Long.class);
         long beforeStudentTag = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM student_tag", Long.class);
 
         // 重复 ID 只保留一条关联
@@ -252,7 +252,7 @@ class ActivityInterestTagTest {
         assertEquals(beforeDescription, jdbcTemplate.queryForObject(
                 "SELECT description FROM activity WHERE id=?", String.class, activityId));
         assertEquals(beforeSkill, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activity_skill_condition", Long.class));
+                "SELECT COUNT(*) FROM activity_requirement WHERE requirement_type='SKILL'", Long.class));
         assertEquals(beforeStudentTag, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM student_tag", Long.class));
     }

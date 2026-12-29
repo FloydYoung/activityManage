@@ -99,28 +99,28 @@ class RegistrationRuleTest {
 
     private void addMajorCondition(long activityId, Long... majorIds) {
         for (Long id : majorIds) {
-            jdbcTemplate.update("INSERT INTO activity_major_condition(activity_id, major_id) VALUES(?,?)",
+            jdbcTemplate.update("INSERT INTO activity_requirement(activity_id, major_id) VALUES(?,?)",
                     activityId, id);
         }
     }
 
     private void addGradeCondition(long activityId, Long... gradeIds) {
         for (Long id : gradeIds) {
-            jdbcTemplate.update("INSERT INTO activity_grade_condition(activity_id, grade_id) VALUES(?,?)",
+            jdbcTemplate.update("INSERT INTO activity_requirement(activity_id, grade_id) VALUES(?,?)",
                     activityId, id);
         }
     }
 
     private void addClassCondition(long activityId, Long... classIds) {
         for (Long id : classIds) {
-            jdbcTemplate.update("INSERT INTO activity_class_condition(activity_id, class_id) VALUES(?,?)",
+            jdbcTemplate.update("INSERT INTO activity_requirement(activity_id, class_id) VALUES(?,?)",
                     activityId, id);
         }
     }
 
     private void addSkillCondition(long activityId, Long... tagIds) {
         for (Long id : tagIds) {
-            jdbcTemplate.update("INSERT INTO activity_skill_condition(activity_id, tag_id) VALUES(?,?)",
+            jdbcTemplate.update("INSERT INTO activity_requirement(activity_id, tag_id) VALUES(?,?)",
                     activityId, id);
         }
     }
@@ -177,10 +177,10 @@ class RegistrationRuleTest {
     void cleanup() {
         for (long aid : activityIds) {
             jdbcTemplate.update("DELETE FROM registration WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_major_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_grade_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_class_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='GRADE' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='CLASS' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='SKILL' AND activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity WHERE id=?", aid);
         }
         for (long sid : studentIds) {

@@ -71,7 +71,7 @@ public class AmendmentController {
             .findFirst().orElseThrow(()->new BusinessException("请先补录主办组织"));
         var partners=links.stream().filter(x->x.organizationRole().equals("UNDERTAKING")).map(ActivityOrganizationMapper.Link::organizationId).sorted().toList();
         var rooms=db.queryForList("SELECT venue_id FROM venue_booking WHERE activity_id=? AND booking_status='CONFIRMED' ORDER BY id",Long.class,id);
-        var targets=db.query("SELECT * FROM activity_participation_scope WHERE activity_id=? ORDER BY id",
+        var targets=db.query("SELECT * FROM participation_scope WHERE activity_id=? ORDER BY id",
             (r,i)->new Target(r.getString("scope_type"),r.getLong("organization_id"),(Long)r.getObject("class_id"),r.getString("organization_name_snapshot")),id);
         var previous=db.queryForList("SELECT proposed FROM activity_amendment WHERE activity_id=? AND stage='APPROVED' ORDER BY id DESC LIMIT 1",String.class,id);
         var old=previous.isEmpty()?null:read(previous.get(0),Form.class);
@@ -153,7 +153,7 @@ public class AmendmentController {
             signup_end_time=?,max_participants=?,force_participation=?,update_time=NOW() WHERE id=? AND status IN (2,3) AND end_time>NOW()
             """,y.title,y.description,y.location,y.start,y.end,y.signupStart,y.signupEnd,y.capacity,y.forced,id)==1,"活动已结束或状态已变化");
         if(x.forced!=y.forced||!x.targets.equals(y.targets)){
-            db.update("DELETE FROM activity_participation_scope WHERE activity_id=?",id);
+            db.update("DELETE FROM participation_scope WHERE activity_id=?",id);
             if(y.forced){
                 check(apps.publishScopes(id,y.targets)==y.targets.size(),"参与范围写入不完整");
                 a.setForceParticipation(true);a.setMaxParticipants(y.capacity);a.setEndTime(y.end);
@@ -262,7 +262,7 @@ public class AmendmentController {
         // 锁顺序与财务及预约模块一致，审批期间禁止基准预算、预约和参与范围漂移。
         db.queryForList("SELECT id FROM activity_fund_application WHERE activity_id=? FOR SHARE",activity);
         db.queryForList("SELECT id FROM venue_booking WHERE activity_id=? ORDER BY id FOR UPDATE",activity);
-        db.queryForList("SELECT id FROM activity_participation_scope WHERE activity_id=? ORDER BY id FOR UPDATE",activity);
+        db.queryForList("SELECT id FROM participation_scope WHERE activity_id=? ORDER BY id FOR UPDATE",activity);
         var x=current(a);
         boolean edit=Set.of("SAVE","SUBMIT").contains(op);
         String reason=edit?cmd.reason:(String)row.get("reason");

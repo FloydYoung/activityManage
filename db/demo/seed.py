@@ -46,11 +46,10 @@ def populate(cur):
 
     rule = dict(name='模拟学院立项',type='COLLEGE',enabled=True,priority=1,min='0',allowGlobal=False,
                 allowWithdraw=True,steps=[dict(type='COLLEGE',name='学院审批'),dict(type='SCHOOL',name='学校审批')])
-    insert('activity_approval_rule',rule_name=rule['name'],organization_type='COLLEGE',min_budget=0,
-           enabled=1,sort_order=1,definition=json.dumps(rule))
+    insert('workflow_rule',domain='ADMIN',definition=json.dumps(rule))
     fund = dict(name='模拟学院经费',type='COLLEGE',enabled=True,priority=1,min='0.01',
                 steps=[dict(type='COLLEGE',name='学院财务审批')])
-    insert('activity_fund_approval_rule',definition=json.dumps(fund))
+    insert('workflow_rule',domain='FINANCE',definition=json.dumps(fund))
     campus = insert('campus',code='DEMO',name='模拟校区')
     kind = insert('venue_type',code='DEMO',name='模拟报告厅')
     insert('venue',campus_id=campus,type_id=kind,code='DEMO_01',name='模拟学术厅',capacity=80,
@@ -75,7 +74,7 @@ if __name__=='__main__':
         cur.execute('SELECT COUNT(*) FROM sys_user')
         if cur.fetchone()[0]!=1 or not cur.execute('SELECT user_id FROM global_builtin_assignment WHERE role_id=%s',(role,)):
             raise SystemExit('仅适用于只初始化过平台管理员的空白环境')
-        for table in ['organization','activity','student','major','campus','venue_type','activity_approval_rule','activity_fund_approval_rule']:
+        for table in ['organization','activity','activity_requirement','participation_scope','student','major','campus','venue_type','workflow_rule']:
             if cur.execute(f'SELECT id FROM {table} LIMIT 1'):
                 raise SystemExit('已有数据，停止导入 '+table)
         populate(cur)

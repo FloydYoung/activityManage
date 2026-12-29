@@ -212,10 +212,10 @@ class FileAccessControlTest {
     }
 
     private long createFile(String originalName, String url, Path storagePath, long uploaderId) {
-        jdbcTemplate.update("INSERT INTO sys_file(original_name,storage_name,storage_path,url,content_type,file_size,uploader_id) "
+        jdbcTemplate.update("INSERT INTO sys_file(original_name,storage_name,storage_path,route_kind,content_type,file_size,uploader_id) "
                         + "VALUES(?,?,?,?,?,?,?)",
                 originalName, storagePath.getFileName().toString(),
-                storagePath.toAbsolutePath().normalize().toString(), url, "image/png", IMAGE.length, uploaderId);
+                storagePath.toAbsolutePath().normalize().toString(), url.split("/")[2], "image/png", IMAGE.length, uploaderId);
         Long id = jdbcTemplate.queryForObject("SELECT id FROM sys_file WHERE url=?", Long.class, url);
         fileIds.add(id);
         return id;

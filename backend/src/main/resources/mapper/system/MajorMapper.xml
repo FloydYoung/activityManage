@@ -70,7 +70,7 @@
     <select id="checkRefs" resultType="string">
         SELECT 'grade' FROM grade WHERE major_id = #{id}
         UNION ALL
-        SELECT 'activity_major_condition' FROM activity_major_condition WHERE major_id = #{id}
+        SELECT 'activity_requirement' FROM activity_requirement WHERE major_id = #{id}
     </select>
 
 </mapper>

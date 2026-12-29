@@ -102,8 +102,8 @@ public class RoleDirectory {
             throw new BusinessException("仍关联用户 "+links.get("people")+" 人、组织授权 "+links.get("grantsCount")+" 条，请先解除关联");
         if(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM role_directory WHERE base_id IS NOT NULL AND code=?)
-            OR EXISTS(SELECT 1 FROM activity_approval_rule WHERE JSON_SEARCH(definition,'one',REPLACE(?,'_','!_'),'!') IS NOT NULL)
-            OR EXISTS(SELECT 1 FROM activity_fund_approval_rule WHERE JSON_SEARCH(definition,'one',REPLACE(?,'_','!_'),'!') IS NOT NULL)
+            OR EXISTS(SELECT 1 FROM wf_admin_rule WHERE JSON_SEARCH(definition,'one',REPLACE(?,'_','!_'),'!') IS NOT NULL)
+            OR EXISTS(SELECT 1 FROM wf_finance_rule WHERE JSON_SEARCH(definition,'one',REPLACE(?,'_','!_'),'!') IS NOT NULL)
             """,Integer.class,code,code,code)!=0) throw new BusinessException("编码已被授权体系或审批规则引用");
     }
 

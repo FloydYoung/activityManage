@@ -136,12 +136,6 @@ public interface ActivityMapper {
     long countActivity(ActivityQuery query);
 
     // ---------- 报名条件查询 ----------
-    List<Long> selectMajorConditionIds(Long activityId);
-
-    List<Long> selectGradeConditionIds(Long activityId);
-
-    List<Long> selectClassConditionIds(Long activityId);
-
     List<Long> selectSkillConditionIds(Long activityId);
 
     // ---------- 报名条件名称查询（供详情页展示，避免前端调用 ADMIN 专属字典接口） ----------
@@ -169,6 +163,17 @@ public interface ActivityMapper {
     int insertClassConditions(@Param("activityId") Long activityId, @Param("ids") List<Long> ids);
 
     int insertSkillConditions(@Param("activityId") Long activityId, @Param("ids") List<Long> ids);
+
+    int clearRequirements(Long activityId);
+
+    record Requirement(String requirementType, Long targetKey) {}
+    List<Requirement> requirements(Long activityId);
+
+    default java.util.Map<String,List<Long>> requirementsByType(Long activityId) {
+        return requirements(activityId).stream().collect(java.util.stream.Collectors.groupingBy(
+                Requirement::requirementType, java.util.stream.Collectors.mapping(
+                        Requirement::targetKey, java.util.stream.Collectors.toList())));
+    }
 
     int deleteMajorConditions(Long activityId);
 

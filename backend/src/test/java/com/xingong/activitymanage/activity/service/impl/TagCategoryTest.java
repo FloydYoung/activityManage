@@ -47,7 +47,7 @@ class TagCategoryTest {
     void cleanup() {
         for (Long tagId : tagIds) {
             jdbcTemplate.update("DELETE FROM student_tag WHERE tag_id=?", tagId);
-            jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE tag_id=?", tagId);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE tag_id=?", tagId);
             jdbcTemplate.update("DELETE FROM tag WHERE id=?", tagId);
         }
         for (Long categoryId : categoryIds) {

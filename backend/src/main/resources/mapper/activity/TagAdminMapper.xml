@@ -28,7 +28,7 @@
                c.sort_order AS category_sort_order, t.sort_order, t.status,
                t.review_status, t.created_by, t.description, t.create_time,
                (SELECT COUNT(*) FROM student_tag st WHERE st.tag_id = t.id) AS student_ref_count,
-               (SELECT COUNT(*) FROM activity_skill_condition sc WHERE sc.tag_id = t.id) AS activity_ref_count,
+               (SELECT COUNT(*) FROM activity_requirement sc WHERE sc.tag_id = t.id) AS activity_ref_count,
                (SELECT COUNT(*) FROM activity_interest_tag ait WHERE ait.tag_id = t.id) AS activity_interest_ref_count
         FROM tag t
         LEFT JOIN tag_category c ON c.id = t.category_id
@@ -95,7 +95,7 @@
     </select>
 
     <select id="countActivityRefs" resultType="long">
-        SELECT COUNT(*) FROM activity_skill_condition WHERE tag_id = #{id}
+        SELECT COUNT(*) FROM activity_requirement WHERE tag_id = #{id}
     </select>
 
     <select id="countActivityInterestRefs" resultType="long">

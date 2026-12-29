@@ -18,6 +18,21 @@ import static com.xingong.activitymanage.activity.fund.FundModels.*;
 @Service
 @Transactional(isolation=Isolation.READ_COMMITTED)
 public class FundService {
+    private final com.xingong.activitymanage.workflow.WorkflowService workflow;
+    public static final String AVAILABLE_SQL = "f.approved_amount-f.used_amount-f.awaiting_amount";
+
+    // 显式指定组织时只匹配该组织，动态路线最多逐级查到学校。
+    Map<String,Object> approvalOrg(Long host, Long fixed, String type, String name) {
+        Long cursor = fixed == null ? host : fixed;
+        for (int depth = 0; cursor != null && depth < 3; depth++) {
+            var org = one("SELECT id,parent_id,org_type,org_name FROM organization WHERE id=? AND status=1", cursor);
+            if (type.equals(org.get("org_type"))) return org;
+            if (fixed != null) break;
+            cursor = (Long) org.get("parent_id");
+        }
+        throw new BusinessException("无法匹配财务审批组织：" + name);
+    }
+
     private final JdbcTemplate db;
     private final OrganizationPermissionService permissions;
     private final ActivityMapper activities;
@@ -30,7 +45,7 @@ public class FundService {
     public FundService(JdbcTemplate db,OrganizationPermissionService permissions,ActivityMapper activities,
                        ActivityOrganizationService owners,ApplicationFiles files,ObjectMapper json,
                        org.springframework.context.ApplicationEventPublisher events) {
-        this.db=db; this.permissions=permissions; this.activities=activities; this.owners=owners;
+        this.db=db; this.workflow=new com.xingong.activitymanage.workflow.WorkflowService(db); this.permissions=permissions; this.activities=activities; this.owners=owners;
         this.files=files; this.json=json; this.events=events;
     }
 
@@ -79,7 +94,7 @@ public class FundService {
     }
     public record RuleRow(long id,ApprovalRule rule) {}
     private List<RuleRow> definitions(){
-        return db.query("SELECT id,definition FROM activity_fund_approval_rule ORDER BY id",
+        return db.query("SELECT id,definition FROM wf_finance_rule ORDER BY id",
                 (r,i)->new RuleRow(r.getLong(1),decode(r.getString(2))));
     }
     public List<RuleRow> rules(){
@@ -92,23 +107,31 @@ public class FundService {
         if(r.activityTypeId()!=null) one("SELECT id FROM activity_type WHERE id=?",r.activityTypeId());
         for(var s:r.steps()) if(s.organizationId()!=null)
             one("SELECT id FROM organization WHERE id=? AND org_type=? AND status=1",s.organizationId(),s.type());
-        if(r.id()==null) update("INSERT INTO activity_fund_approval_rule(definition) VALUES(?)",encode(r));
-        else update("UPDATE activity_fund_approval_rule SET definition=? WHERE id=?",encode(r),r.id());
+        if(r.id()==null) update("INSERT INTO workflow_rule(domain,definition,create_time,update_time) VALUES('FINANCE',?,NOW(),NOW())",encode(r));
+        else update("UPDATE workflow_rule SET definition=?,revision=revision+1 WHERE domain='FINANCE' AND id=?",encode(r),r.id());
     }
-    RuleRow choose(String type,long activityType,BigDecimal target){
-        return definitions().stream().filter(row->{
-            var r=row.rule();
-            return r.enabled() && type.equals(r.type()) && (r.activityTypeId()==null || r.activityTypeId()==activityType)
-                    && target.compareTo(r.min())>=0 && (r.max()==null || target.compareTo(r.max())<0);
-        }).min(Comparator.comparingInt((RuleRow row)->row.rule().priority())
-                .thenComparing(row->row.rule().activityTypeId()==null).thenComparingLong(RuleRow::id))
-                .orElseThrow(()->new BusinessException("没有匹配的财务审批规则"));
+    RuleRow choose(String type,long activityType,BigDecimal target,long host){
+        var rows=db.query("""
+            SELECT id,definition FROM wf_finance_rule
+            WHERE enabled=1 AND organization_type=? AND (activity_type_id IS NULL OR activity_type_id=?)
+            AND (organization_id IS NULL OR organization_id=?)
+            AND min_budget<=? AND (max_budget IS NULL OR max_budget>?)
+            ORDER BY sort_order,organization_id IS NULL,activity_type_id IS NULL,id LIMIT 2
+            """,(rs,i)->new RuleRow(rs.getLong(1),decode(rs.getString(2))),type,activityType,host,target,target);
+        check(!rows.isEmpty(),"没有匹配的财务审批规则");
+        if(rows.size()==2){
+            var a=rows.get(0).rule();
+            var b=rows.get(1).rule();
+            check(a.priority()!=b.priority() || !Objects.equals(a.organizationId(),b.organizationId())
+                || !Objects.equals(a.activityTypeId(),b.activityTypeId()),"财务规则同优先级冲突，请检查组织、类型及金额区间");
+        }
+        return rows.get(0);
     }
 
     private static final String SOURCE="""
         SELECT a.id,a.activity_name,a.type_id,p.id source_id,p.revision,p.total_budget,o.id host_id,o.org_type,o.org_name
         FROM activity a JOIN activity_application p ON p.activity_id=a.id
-        JOIN activity_approval_instance i ON i.application_id=p.id AND i.application_version=COALESCE(p.admin_revision,p.revision)
+        JOIN wf_admin_flow i ON i.application_id=p.id AND i.application_version=COALESCE(p.admin_revision,p.revision)
         JOIN activity_organization h ON h.activity_id=a.id AND h.organization_role='HOST'
         JOIN organization o ON o.id=h.organization_id AND o.status=1
         WHERE p.application_status='APPROVED' AND i.approval_status='APPROVED' AND a.status NOT IN (5,6)
@@ -162,19 +185,15 @@ public class FundService {
         var before=amount(f,"approved_amount");
         var target=money(before.add("DECREASE".equals(data.kind())?change.negate():change),false);
         limit(f,target);
-        var rule=choose((String)source.get("org_type"),id(source,"type_id"),target);
+        var rule=choose((String)source.get("org_type"),id(source,"type_id"),target,host);
         int version=data.version()+1;
         update("""
             UPDATE activity_fund_application SET version=?,application_status=?,funding_mode=?,requested_amount=?,
               submit_time=IF(?,CURRENT_TIMESTAMP,submit_time) WHERE id=? AND version=?
             """,version,initial?"PENDING":"ADJUSTING",data.mode(),initial?target:f.get("requested_amount"),initial,fund,data.version());
         Long attachment=file==null?null:files.save("预算说明",file);
-        update("""
-            INSERT INTO activity_fund_approval_instance(fund_id,version,kind,submitter_id,before_amount,change_amount,
-             target_amount,decision_amount,form_snapshot,rule_snapshot,source_revision,file_id)
-             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
-            """,fund,version,data.kind(),uid(),before,change,target,target,encode(data),encode(rule),source.get("revision"),attachment);
-        long flow=lastId();
+        long flow=workflow.fund(fund,version,data.kind(),uid(),host,rule.id(),encode(rule),
+                before,change,target,encode(data),source.get("revision"),attachment);
         route(rule,host,creator,fund,flow);
         notice(fund,List.of(uid()),initial?"APPLICATION_SUBMITTED":"ADJUSTMENT_SUBMITTED",initial?"经费申请已提交":"预算调整已提交");
         return fund;
@@ -188,15 +207,8 @@ public class FundService {
         int seq=0;
         List<String> labels=new ArrayList<>();
         for(var step:rule.rule().steps()){
-            Long cursor=step.organizationId()==null?host:step.organizationId();
-            Map<String,Object> node=null;
-            for(int depth=0;cursor!=null && depth<3;depth++){
-                var org=one("SELECT * FROM organization WHERE id=? AND status=1",cursor);
-                if(step.type().equals(org.get("org_type"))){node=org;break;}
-                if(step.organizationId()!=null) break;
-                cursor=(Long)org.get("parent_id");
-            }
-            check(node!=null,"无法匹配财务审批组织："+step.name());
+            var node=approvalOrg(host,step.organizationId(),step.type(),step.name());
+            Long cursor=(Long)node.get("id");
             if(compare!=null){
                 compare.add(cursor);
                 labels.add(step.name());
@@ -205,10 +217,7 @@ public class FundService {
             var users=recipients(cursor,creator,uid());
             labels.add(node.get("org_name")+" · "+step.name());
             if(flow==null) continue;
-            update("""
-                INSERT INTO activity_fund_approval_node(instance_id,seq,step_name,organization_id,org_name,stage)
-                VALUES(?,?,?,?,?,?)
-                """,flow,++seq,step.name(),cursor,node.get("org_name"),seq==1?"PENDING":"WAITING");
+            workflow.step(flow,++seq,step.name(),cursor,node.get("org_name"));
             if(seq==1) notice(fund,users,"APPROVAL_PENDING","有待办财务审批");
         }
         check(!labels.isEmpty(),"财务审批路线为空");
@@ -224,13 +233,13 @@ public class FundService {
             List<ApplicationMapper.Attachment> attachments,boolean preview){
         check(uid().equals(h.creatorId) && hasOwner(h.hostOrganizationId),"仅申请人可提交经费");
         var total=money(form.total(),true);
-        var rule=choose(h.hostType,form.activityTypeId(),total);
+        var rule=choose(h.hostType,form.activityTypeId(),total,h.hostOrganizationId);
         var materials=attachments.stream().filter(x->"预算说明".equals(x.category())).toList();
         var payload=Map.of("items",form.budgets(),"mode",form.fundingMode(),"purpose",form.purpose(),
                 "reason",form.background(),"materials",materials,"title",form.title(),"activityType",form.activityTypeId());
         long host=h.hostOrganizationId;
         var previous=db.queryForList("""
-            SELECT f.id,f.version FROM activity_fund_application f JOIN activity_fund_approval_instance i
+            SELECT f.id,f.version FROM activity_fund_application f JOIN wf_fund_flow i
             ON i.fund_id=f.id AND i.version=f.version WHERE f.source_application_id=? AND f.activity_id IS NULL
             AND f.application_status='APPROVED' AND i.stage='APPROVED' AND f.organizer_org_id=?
             AND i.form_snapshot=CAST(? AS JSON) AND i.rule_snapshot=CAST(? AS JSON)
@@ -239,8 +248,8 @@ public class FundService {
             // 组织树变化可能改变同一规则的实际审批路线。
             var prior=previous.get(0);
             var frozen=db.queryForList("""
-                SELECT n.organization_id FROM activity_fund_approval_node n
-                JOIN activity_fund_approval_instance i ON i.id=n.instance_id
+                SELECT n.organization_id FROM wf_fund_step n
+                JOIN wf_fund_flow i ON i.id=n.instance_id
                 WHERE i.fund_id=? AND i.version=? ORDER BY n.seq
                 """,Long.class,prior.get("id"),prior.get("version"));
             var current=new ArrayList<Long>();
@@ -264,12 +273,9 @@ public class FundService {
         }
         var ledger=one("SELECT id,version FROM activity_fund_application WHERE source_application_id=?",h.id);
         long fund=id(ledger,"id");
-        update("""
-            INSERT INTO activity_fund_approval_instance(fund_id,version,kind,submitter_id,before_amount,change_amount,
-              target_amount,decision_amount,form_snapshot,rule_snapshot,source_revision)
-            VALUES(?,?,'INITIAL',?,0,?,?,?,?,?,?)
-            """,fund,ledger.get("version"),uid(),total,total,total,encode(payload),encode(rule),h.revision);
-        return route(rule,host,uid(),fund,lastId());
+        long flow=workflow.fund(fund,ledger.get("version"),"INITIAL",uid(),host,rule.id(),encode(rule),
+                BigDecimal.ZERO,total,total,encode(payload),h.revision,null);
+        return route(rule,host,uid(),fund,flow);
     }
 
     private boolean hasOwner(Long host){
@@ -292,9 +298,9 @@ public class FundService {
     public void decide(long fund,Decision d){
         var f=lock(fund,d.version());
         check(Set.of("PENDING","ADJUSTING").contains(f.get("application_status")),"申请已处理");
-        var i=one("SELECT * FROM activity_fund_approval_instance WHERE fund_id=? AND version=? AND stage='PENDING' FOR UPDATE",fund,d.version());
+        var i=one("SELECT * FROM wf_fund_flow WHERE fund_id=? AND version=? AND stage='PENDING' FOR UPDATE",fund,d.version());
         long flow=id(i,"id"),seq=id(i,"current_step"),applicant=id(i,"submitter_id");
-        var n=one("SELECT * FROM activity_fund_approval_node WHERE instance_id=? AND seq=? AND id=? AND stage='PENDING' FOR UPDATE",flow,seq,d.nodeId());
+        var n=one("SELECT * FROM wf_fund_step WHERE instance_id=? AND seq=? AND id=? AND stage='PENDING' FOR UPDATE",flow,seq,d.nodeId());
         check(has(APPROVER) && org()==id(n,"organization_id") && uid()!=applicant && uid()!=id(f,"creator_id"),"无审批权限或申请人须回避");
         String stage=switch(d.action()){
             case "APPROVE" -> "APPROVED";
@@ -311,20 +317,11 @@ public class FundService {
             limit(f,value);
             check(!"INCREASE".equals(i.get("kind")) || value.compareTo(amount(i,"before_amount"))>=0,"追加不得调减预算");
         }
-        update("""
-            UPDATE activity_fund_approval_node SET stage=?,actor_id=?,opinion=?,decision_amount=?,handled_at=NOW()
-            WHERE id=? AND stage='PENDING'
-            """,stage,uid(),d.opinion(),agree?value:null,d.nodeId());
-        var next=db.queryForList("SELECT * FROM activity_fund_approval_node WHERE instance_id=? AND seq=? FOR UPDATE",flow,seq+1);
-        if(agree && !next.isEmpty()){
-            var users=recipients(id(next.get(0),"organization_id"),id(f,"creator_id"),applicant);
-            update("UPDATE activity_fund_approval_node SET stage='PENDING' WHERE id=? AND stage='WAITING'",next.get(0).get("id"));
-            update("UPDATE activity_fund_approval_instance SET current_step=current_step+1,decision_amount=? WHERE id=? AND stage='PENDING'",value,flow);
-            notice(fund,users,"APPROVAL_PENDING","有待办财务审批");
+        Long next=workflow.decide(flow,d.nodeId(),org(),uid(),d.action(),d.opinion(),agree?value:null);
+        if(next!=null){
+            notice(fund,recipients(next,id(f,"creator_id"),applicant),"APPROVAL_PENDING","有待办财务审批");
             return;
         }
-        if(!agree) db.update("UPDATE activity_fund_approval_node SET stage='CANCELLED' WHERE instance_id=? AND stage='WAITING'",flow);
-        update("UPDATE activity_fund_approval_instance SET stage=?,decision_amount=?,finish_time=NOW() WHERE id=? AND stage='PENDING'",stage,value,flow);
         update("""
             UPDATE activity_fund_application SET application_status=?,approved_amount=?,approve_time=IF(?,NOW(),approve_time)
             WHERE id=? AND version=? AND application_status IN ('PENDING','ADJUSTING')
@@ -367,10 +364,10 @@ public class FundService {
           IF(o.org_type='DEPARTMENT',p.org_name,o.org_name) college,
           YEAR(f.submit_time) fiscal_year,f.original_amount-f.approved_amount variance_amount,
           IF(f.funding_mode='ADVANCE',f.approved_amount-f.paid_amount,0) remaining_payable,
-          f.approved_amount-f.used_amount-f.awaiting_amount available,
+          """ + FundService.AVAILABLE_SQL + " AS available," + """
           i.kind,i.stage latest_stage,i.target_amount,i.decision_amount,n.id node_id,
           (? AND n.organization_id=? AND n.stage='PENDING' AND i.submitter_id<>? AND f.creator_id<>?) can_decide,
-          EXISTS(SELECT 1 FROM activity_fund_approval_instance x JOIN activity_fund_approval_node y ON y.instance_id=x.id
+          EXISTS(SELECT 1 FROM wf_fund_flow x JOIN wf_fund_step y ON y.instance_id=x.id
                  WHERE x.fund_id=f.id AND y.actor_id=? AND y.organization_id=? AND ?) handled,
           (? AND
         """+MANAGED+"""
@@ -379,15 +376,15 @@ public class FundService {
         LEFT JOIN activity a ON a.id=f.activity_id
         JOIN activity_type t ON t.id=COALESCE(a.type_id,src.activity_type_id) JOIN organization o ON o.id=f.organizer_org_id
         LEFT JOIN organization p ON p.id=o.parent_id
-        JOIN activity_fund_approval_instance i ON i.fund_id=f.id AND i.version=f.version
-        JOIN activity_fund_approval_node n ON n.instance_id=i.id AND n.seq=i.current_step
+        JOIN wf_fund_flow i ON i.fund_id=f.id AND i.version=f.version
+        JOIN wf_fund_step n ON n.instance_id=i.id AND n.seq=i.current_step
         WHERE (a.id IS NOT NULL OR (src.application_status='PENDING_APPROVAL' AND f.application_status='PENDING'
                 AND i.source_revision=src.revision AND n.stage='PENDING')) AND ((? AND a.creator_id=? AND EXISTS(SELECT 1 FROM activity_organization ao
                  WHERE ao.activity_id=a.id AND ao.organization_id=?))
           OR (? AND
         """+MANAGED+"""
-          ) OR (? AND EXISTS(SELECT 1 FROM activity_fund_approval_instance x JOIN activity_fund_approval_node y
-                 ON y.instance_id=x.id WHERE x.fund_id=f.id AND y.organization_id=? AND y.stage NOT IN ('WAITING','CANCELLED'))) OR (? AND EXISTS(SELECT 1 FROM activity_expense e JOIN activity_expense_step s ON s.doc=e.id WHERE e.fund_id=f.id AND s.org_id=? AND s.stage NOT IN ('WAITING','CANCELLED'))))
+          ) OR (? AND EXISTS(SELECT 1 FROM wf_fund_flow x JOIN wf_fund_step y
+                 ON y.instance_id=x.id WHERE x.fund_id=f.id AND y.organization_id=? AND y.stage NOT IN ('WAITING','CANCELLED'))) OR (? AND EXISTS(SELECT 1 FROM activity_expense e JOIN wf_expense_step s ON s.doc=e.id WHERE e.fund_id=f.id AND s.org_id=? AND s.stage NOT IN ('WAITING','CANCELLED'))))
         """;
     List<Map<String,Object>> ledger(Long fund){
         boolean approve=has(APPROVER),manage=has(MANAGER);
@@ -418,7 +415,7 @@ public class FundService {
         return Map.of("rows",stringify(rows),"stats",summary,"finance",has(APPROVER));
     }
     private static final String REACHED="""
-        AND EXISTS(SELECT 1 FROM activity_fund_approval_node reached WHERE reached.instance_id=i.id
+        AND EXISTS(SELECT 1 FROM wf_fund_step reached WHERE reached.instance_id=i.id
            AND reached.organization_id=? AND reached.stage NOT IN ('WAITING','CANCELLED'))
         """;
     private boolean fullAccess(Map<String,Object> row){
@@ -436,14 +433,14 @@ public class FundService {
         Object[] params=full?new Object[]{fund}:new Object[]{fund,org()};
         String restriction=full?"":REACHED;
         row.put("versions",stringify(db.queryForList("""
-            SELECT i.*,u.real_name submitter,s.original_name filename FROM activity_fund_approval_instance i
+            SELECT i.*,u.real_name submitter,s.original_name filename FROM wf_fund_flow i
             JOIN sys_user u ON u.id=i.submitter_id LEFT JOIN sys_file s ON s.id=i.file_id
             WHERE i.fund_id=?
             """+restriction+" ORDER BY i.version DESC",params)));
         if(row.get("activity_id")!=null && !((List<?>)row.get("versions")).isEmpty()) row.put("original",original(id(row,"source_application_id")));
         row.put("nodes",stringify(db.queryForList("""
-            SELECT n.*,u.real_name actor FROM activity_fund_approval_node n
-            JOIN activity_fund_approval_instance i ON i.id=n.instance_id LEFT JOIN sys_user u ON u.id=n.actor_id
+            SELECT n.*,u.real_name actor FROM wf_fund_step n
+            JOIN wf_fund_flow i ON i.id=n.instance_id LEFT JOIN sys_user u ON u.id=n.actor_id
             WHERE i.fund_id=?
             """+restriction+" ORDER BY i.version DESC,n.seq",params)));
         row.put("payments",!full?List.of():stringify(db.queryForList("""
@@ -456,7 +453,7 @@ public class FundService {
         var rows=ledger(fund);
         check(!rows.isEmpty(),"无权访问附件");
         boolean full=fullAccess(rows.get(0));
-        one("SELECT i.id FROM activity_fund_approval_instance i WHERE i.fund_id=? AND (i.file_id=? OR JSON_CONTAINS(i.form_snapshot,JSON_OBJECT('fileId',CAST(? AS UNSIGNED)),'$.materials')) "+(full?"":REACHED)+" LIMIT 1",
+        one("SELECT i.id FROM wf_fund_flow i WHERE i.fund_id=? AND (i.file_id=? OR JSON_CONTAINS(i.form_snapshot,JSON_OBJECT('fileId',CAST(? AS UNSIGNED)),'$.materials')) "+(full?"":REACHED)+" LIMIT 1",
                 full?new Object[]{fund,file,file}:new Object[]{fund,file,file,org()});
         return files.load(file);
     }

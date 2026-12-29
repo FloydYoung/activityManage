@@ -87,10 +87,10 @@ class ActivityTypeTagStatusTest {
     @AfterEach
     void cleanup() {
         for (long aid : activityIds) {
-            jdbcTemplate.update("DELETE FROM activity_major_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_grade_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_class_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='GRADE' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='CLASS' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='SKILL' AND activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity WHERE id=?", aid);
         }
         for (long sid : studentIds) {
@@ -101,7 +101,7 @@ class ActivityTypeTagStatusTest {
             jdbcTemplate.update("DELETE FROM activity_type WHERE id=?", tid);
         }
         for (long tid : tagIds) {
-            jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE tag_id=?", tid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE tag_id=?", tid);
             jdbcTemplate.update("DELETE FROM student_tag WHERE tag_id=?", tid);
             jdbcTemplate.update("DELETE FROM tag WHERE id=?", tid);
         }

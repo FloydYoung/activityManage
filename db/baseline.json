@@ -1,6 +1,6 @@
 {
-  "version": "v43",
-  "structure_sha256": "2b2fa441ee5146b303aaf28ebf6c2e41b7dc26af6ed12f9d916e07800caa093c",
+  "version": "v45",
+  "structure_sha256": "e447ed07392c61818d37dc1a034e1ecaac4e678ed5289a06bc5e088018f04a27",
   "permission_markers": [
     "participation:view",
     "attendance:sessions",
@@ -54,9 +54,11 @@
     "migration_v40_unify_role_directory.sql",
     "migration_v41_unify_role_assignment.sql",
     "migration_v42_unify_role_assignment_history.sql",
-    "migration_v43_database_optimization.py"
+    "migration_v43_database_optimization.py",
+    "migration_v44_database_refactor.sql",
+    "migration_v45.py"
   ],
-  "upgrade": "停写、备份并演练恢复后，使用 python db/migration_v43_database_optimization.py activity_manage --apply",
+  "upgrade": "停写并核验恢复后执行 python db/migration_v45.py activity_manage --apply，遇错停止并从 v44 备份恢复到独立库",
   "install": [
     "MySQL 8.0.22，空库使用 utf8mb4 / utf8mb4_0900_ai_ci。mysql 批处理遇错停止，不使用 --force。",
     "schema.sql",
@@ -104,5 +106,15 @@
     "停止写入。仅使用已验证、无 USE 语句的可信单库迁移前备份。以下命令在 Windows cmd 中执行，替换用户名和备份路径。",
     "mysql -u root -p -e \"CREATE DATABASE campus_restore_v42 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci\" && mysql --default-character-set=utf8mb4 -u root -p campus_restore_v42 < \"G:\\activityManage_Backup\\activity_manage_v42_pre_v43_YYYYMMDD_HHMMSS.sql\"",
     "核对原库备份时的结构和数据摘要，确认无迁移后新写入，再以 v42 后端和原密钥通过 --spring.datasource.url 指向已验证的恢复库。不要在原库上直接回放备份。"
+  ],
+  "restore_v43": [
+    "停止写入。仅使用已验证、无 USE 语句的可信单库迁移前备份。以下命令在 Windows cmd 中执行，替换用户名和备份路径。",
+    "mysql -u root -p -e \"CREATE DATABASE campus_restore_v43 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci\" && mysql --default-character-set=utf8mb4 -u root -p campus_restore_v43 < \"G:\\activityManage_Backup\\v43_pre_v44_YYYYMMDD_HHMMSS\\activity_manage_v43__final.sql\"",
+    "核对原库备份时的结构和数据摘要，确认无迁移后新写入，再以 v43 后端和原密钥通过 --spring.datasource.url 指向已验证的恢复库。不要在原库上直接回放备份。"
+  ],
+  "restore_v44": [
+    "停止写入。仅使用已验证、无 USE 语句的可信单库迁移前备份。以下命令在 Windows cmd 中执行，替换用户名和备份路径。",
+    "mysql -u root -p -e \"CREATE DATABASE campus_restore_v44 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci\" && mysql --default-character-set=utf8mb4 -u root -p campus_restore_v44 < \"G:\\activityManage_Backup\\v44_pre_v45_YYYYMMDD_HHMMSS\\activity_manage_v44__final.sql\"",
+    "核对原库备份时的结构和数据摘要，确认无迁移后新写入，再以 v44 后端和原密钥通过 --spring.datasource.url 指向已验证的恢复库。不要在原库上直接回放备份。"
   ]
 }

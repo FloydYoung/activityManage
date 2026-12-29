@@ -108,7 +108,7 @@
     <select id="selectSkillTagDistribution"
             resultType="com.xingong.activitymanage.activity.vo.dashboard.NameValueVO">
         SELECT t.tag_name AS name, COUNT(DISTINCT a.id) AS value
-        FROM activity_skill_condition sc
+        FROM activity_requirement sc
         INNER JOIN tag t ON t.id = sc.tag_id AND t.tag_type = 2
         INNER JOIN activity a ON a.id = sc.activity_id
         <include refid="creatorScope"/>

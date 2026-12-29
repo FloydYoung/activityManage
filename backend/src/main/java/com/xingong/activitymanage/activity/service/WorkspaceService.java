@@ -46,9 +46,9 @@ public class WorkspaceService {
         """;
     static final String FINANCE_SCOPE=MANAGER_SCOPE+"""
         OR (:approver AND (
-            EXISTS(SELECT 1 FROM activity_fund_approval_instance i JOIN activity_fund_approval_node n ON n.instance_id=i.id
+            EXISTS(SELECT 1 FROM wf_fund_flow i JOIN wf_fund_step n ON n.instance_id=i.id
                 WHERE i.fund_id=f.id AND n.organization_id=:org AND n.stage NOT IN ('WAITING','CANCELLED'))
-            OR EXISTS(SELECT 1 FROM activity_expense e JOIN activity_expense_step s ON s.doc=e.id
+            OR EXISTS(SELECT 1 FROM activity_expense e JOIN wf_expense_step s ON s.doc=e.id
                 WHERE e.fund_id=f.id AND s.org_id=:org AND s.stage NOT IN ('WAITING','CANCELLED'))))
         """;
 

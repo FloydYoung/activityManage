@@ -1,5 +1,6 @@
 package com.xingong.activitymanage.activity.service;
 
+import com.xingong.activitymanage.activity.fund.FundService;
 import com.xingong.activitymanage.common.annotation.RequiresPermission;
 import com.xingong.activitymanage.common.security.DynamicAccess;
 import com.xingong.activitymanage.common.annotation.RequiresRole;
@@ -85,7 +86,7 @@ SELECT b.*,COALESCE(r.checkedOut,0) checkedOut,COALESCE(r.effective,0) effective
         """;
     private static final String MONEY="""
         SELECT f.activity_id id,f.approved_amount approved,f.used_amount spent,
-          f.approved_amount-f.used_amount-f.awaiting_amount available,
+          """ + FundService.AVAILABLE_SQL + " AS available," + """
           COALESCE(pay.writtenOff,0) writtenOff
         FROM activity_fund_application f LEFT JOIN (
           SELECT e.fund_id,SUM(p.amount) writtenOff FROM activity_expense_payment p

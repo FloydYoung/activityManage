@@ -43,9 +43,9 @@ final class AlertRules {
         list.add(rule("PROJECT_TIMEOUT","ACTIVITY_APPLICATION","立项审批提醒","当前立项节点已超过配置的处理时长。",
                 "p.id","p.activity_id","p.host_organization_id","p.creator_id","n.organization_id","i.allow_global","n.id","p.title",
                 deadline("COALESCE(prev.process_time,i.submit_time)"),"'IMPORTANT'", """
-                activity_application p JOIN activity_approval_instance i ON i.application_id=p.id AND i.application_version=p.revision
-                JOIN activity_approval_node n ON n.instance_id=i.id AND n.node_sequence=i.current_step
-                LEFT JOIN activity_approval_node prev ON prev.instance_id=i.id AND prev.node_sequence=i.current_step-1
+                activity_application p JOIN wf_admin_flow i ON i.application_id=p.id AND i.application_version=p.revision
+                JOIN wf_admin_step n ON n.instance_id=i.id AND n.node_sequence=i.current_step
+                LEFT JOIN wf_admin_step prev ON prev.instance_id=i.id AND prev.node_sequence=i.current_step-1
                 ""","p.application_status='PENDING_APPROVAL' AND i.approval_status='PENDING_APPROVAL' AND n.node_status='PENDING' AND p.activity_id IS NULL",REVIEW));
         list.add(activity("AUDIT_TIMEOUT","ACTIVITY_AUDIT","活动审核提醒","待审活动自最后更新起已超过提醒阈值。",
                 "a.update_time",deadline("a.update_time"),"'IMPORTANT'","activity a"+HOST,"a.status=1",REVIEW));
@@ -54,19 +54,19 @@ final class AlertRules {
                 initial?"经费审批提醒":"预算调整审批提醒","当前财务节点尚未处理，请核对经费台账。",
                 "f.id","a.id","f.organizer_org_id","i.submitter_id","n.organization_id","0","n.id","a.activity_name",
                 deadline("COALESCE(prev.handled_at,i.submit_time)"),"'IMPORTANT'",FIN+"""
-                JOIN activity_fund_approval_instance i ON i.fund_id=f.id AND i.version=f.version
-                JOIN activity_fund_approval_node n ON n.instance_id=i.id AND n.seq=i.current_step
-                LEFT JOIN activity_fund_approval_node prev ON prev.instance_id=i.id AND prev.seq=i.current_step-1
+                JOIN wf_fund_flow i ON i.fund_id=f.id AND i.version=f.version
+                JOIN wf_fund_step n ON n.instance_id=i.id AND n.seq=i.current_step
+                LEFT JOIN wf_fund_step prev ON prev.instance_id=i.id AND prev.seq=i.current_step-1
                 ""","i.stage='PENDING' AND n.stage='PENDING' AND "+
                 (initial?"i.kind='INITIAL' AND f.application_status='PENDING'":"i.kind<>'INITIAL' AND f.application_status='ADJUSTING'")+OPEN,REVIEW));
         }
         for(boolean buy:List.of(true,false)){
             list.add(rule(buy?"PURCHASE_TIMEOUT":"CLAIM_TIMEOUT",buy?"PURCHASE":"REIMBURSEMENT",
                 buy?"采购审批提醒":"报销审批提醒","当前单据审批节点尚未处理。","d.id","a.id","f.organizer_org_id","d.creator",
-                "s.org_id","0","s.id","a.activity_name",deadline("COALESCE((SELECT MAX(z.handled) FROM activity_expense_step z WHERE z.doc=d.id AND z.id<s.id),d.created)"),
+                "s.org_id","0","s.id","a.activity_name",deadline("COALESCE((SELECT MAX(z.handled) FROM wf_expense_step z WHERE z.doc=d.id AND z.id<s.id),d.created)"),
                 "'IMPORTANT'",FIN+"""
-                JOIN activity_expense d ON d.fund_id=f.id JOIN activity_expense_step s ON s.doc=d.id
-                ""","f.application_status='APPROVED' AND d.stage='PENDING' AND s.stage='PENDING' AND s.id=(SELECT MIN(y.id) FROM activity_expense_step y WHERE y.doc=d.id AND y.stage='PENDING') AND d.kind='"+(buy?"PURCHASE":"CLAIM")+"'"+OPEN,REVIEW));
+                JOIN activity_expense d ON d.fund_id=f.id JOIN wf_expense_step s ON s.doc=d.id
+                ""","f.application_status='APPROVED' AND d.stage='PENDING' AND s.stage='PENDING' AND s.id=(SELECT MIN(y.id) FROM wf_expense_step y WHERE y.doc=d.id AND y.stage='PENDING') AND d.kind='"+(buy?"PURCHASE":"CLAIM")+"'"+OPEN,REVIEW));
         }
         list.add(rule("ACCEPTANCE_TIMEOUT","ACTIVITY_ACCEPTANCE","验收处理提醒","当前验收或复核节点超过配置时长。",
                 "a.id","a.id","h.organization_id","a.creator_id","e.reviewer_org","IF(e.reviewer_org IS NULL,1,0)","e.id",

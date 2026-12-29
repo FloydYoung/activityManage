@@ -69,7 +69,7 @@ public class ActivityCreateDTO {
     /**
      * 活动兴趣标签ID（可选）。
      * 仅允许 tag_type=1、审核通过且启用的公共兴趣标签；
-     * 与活动技能条件 activity_skill_condition 完全独立。
+     * 与活动技能条件 activity_requirement 完全独立。
      */
     @Size(max = 20, message = "活动兴趣标签不能超过20个")
     private List<Long> interestTagIds;

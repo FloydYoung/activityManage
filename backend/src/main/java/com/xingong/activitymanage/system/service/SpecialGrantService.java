@@ -32,7 +32,7 @@ public class SpecialGrantService {
         FROM activity a JOIN activity_organization h ON h.activity_id=a.id AND h.organization_role='HOST'
         WHERE a.status IN (2,3,4)
         UNION ALL SELECT 'APPROVAL_HANDLE',n.id,CONCAT(p.title,' · ',n.node_name),n.organization_id,NULL
-        FROM activity_approval_node n JOIN activity_approval_instance i ON i.id=n.instance_id
+        FROM wf_admin_step n JOIN wf_admin_flow i ON i.id=n.instance_id
         JOIN activity_application p ON p.id=i.application_id AND p.revision=i.application_version
         WHERE n.node_sequence=i.current_step AND n.node_status='PENDING'
         AND i.approval_status='PENDING_APPROVAL' AND p.application_status='PENDING_APPROVAL'
@@ -65,8 +65,8 @@ public class SpecialGrantService {
              WHEN g.starts>NOW() THEN '未生效' WHEN live.id IS NULL THEN '业务失效' ELSE '有效' END state
             FROM special_grant g JOIN organization s ON s.id=g.issuer_org JOIN organization d ON d.id=g.recipient_org
             JOIN sys_user u ON u.id=g.issued_by LEFT JOIN sys_user v ON v.id=g.revoked_by
-            LEFT JOIN activity a ON a.id=g.activity_id LEFT JOIN activity_approval_node n ON n.id=g.approval_node
-            LEFT JOIN activity_approval_instance i ON i.id=n.instance_id LEFT JOIN activity_application p ON p.id=i.application_id
+            LEFT JOIN activity a ON a.id=g.activity_id LEFT JOIN wf_admin_step n ON n.id=g.approval_node
+            LEFT JOIN wf_admin_flow i ON i.id=n.instance_id LEFT JOIN activity_application p ON p.id=i.application_id
             LEFT JOIN special_grant_active live ON live.id=g.id
             WHERE (?=0 OR (g.recipient_org=? AND live.id IS NOT NULL) OR g.issuer_org=?)
               AND (? IS NULL OR COALESCE(g.activity_id,p.activity_id)=?)

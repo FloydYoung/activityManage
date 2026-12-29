@@ -109,6 +109,15 @@ def main():
                 if invalid:
                     print('授权历史来源或关联不一致',invalid)
                     matches=False
+            if matches:
+                for table, invalid in [
+                    ('activity_requirement', '(major_id IS NOT NULL)+(grade_id IS NOT NULL)+(class_id IS NOT NULL)+(tag_id IS NOT NULL)<>1'),
+                    ('participation_scope', '(activity_id IS NULL)=(application_id IS NULL)'),
+                    ('sys_file', 'NOT (BINARY url <=> BINARY concat("/files/",route_kind,"/",storage_name))')
+                ]:
+                    if rows(db, f'SELECT 1 FROM {table} WHERE {invalid} LIMIT 1'):
+                        print('v45 业务约束不一致', table)
+                        matches=False
             if ('表','function_permission') in obj:
                 codes={x[0] for x in rows(db,'SELECT code FROM function_permission')}
                 if not set(manifest['permission_markers'])<=codes:
@@ -122,6 +131,10 @@ def main():
                     if actual != manifest['builtin_roles'][scope] or missing:
                         print(scope,'内置目录或授权作用域不匹配',missing)
                         matches=False
+            if matches:
+                sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+                from migration_v45 import verify
+                verify(db)
             return obj,matches
     left,ok=read(args.reference)
     if not args.candidate:

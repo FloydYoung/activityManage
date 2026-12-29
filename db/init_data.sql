@@ -1,4 +1,4 @@
--- v43 必需字典，不创建用户、授权、组织或业务。使用 mysql 批处理，任何错误断开并回滚。
+-- v45 必需字典，不创建用户、授权、组织或业务。使用 mysql 批处理，任何错误断开并回滚。
 SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 START TRANSACTION;
 -- 配置主键 1 是系统约定的单例键。

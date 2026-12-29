@@ -288,6 +288,7 @@ public class ApprovalService {
         if(preview) return labels;
         Flow flow=new Flow();
         db.start(h,d,r,flow);
+        changed(db.submitted(flow.id,h.creatorId,h.id));
         for(int i=0;i<orgs.size();i++) db.node(flow.id,orgs.get(i),r.steps().get(i).name(),i+1);
         notify(h,recipients.get(0),APPROVAL_PENDING,"立项待审批","待处理："+r.steps().get(0).name());
         notify(h,List.of(h.creatorId),APPLICATION_SUBMITTED,"立项已提交","已提交，当前节点："+r.steps().get(0).name());

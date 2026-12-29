@@ -73,12 +73,12 @@ class ActivityConditionTest {
     }
 
     private void addMajorCondition(long activityId, long majorId) {
-        jdbcTemplate.update("INSERT INTO activity_major_condition(activity_id, major_id) VALUES(?,?)",
+        jdbcTemplate.update("INSERT INTO activity_requirement(activity_id, major_id) VALUES(?,?)",
                 activityId, majorId);
     }
 
     private void addSkillCondition(long activityId, long tagId) {
-        jdbcTemplate.update("INSERT INTO activity_skill_condition(activity_id, tag_id) VALUES(?,?)",
+        jdbcTemplate.update("INSERT INTO activity_requirement(activity_id, tag_id) VALUES(?,?)",
                 activityId, tagId);
     }
 
@@ -101,10 +101,10 @@ class ActivityConditionTest {
     @AfterEach
     void cleanup() {
         for (long aid : activityIds) {
-            jdbcTemplate.update("DELETE FROM activity_major_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_grade_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_class_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='GRADE' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='CLASS' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='SKILL' AND activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity WHERE id=?", aid);
         }
         for (long uid : userIds) {

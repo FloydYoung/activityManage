@@ -25,8 +25,8 @@ public class TodoService {
         SELECT 'ACTIVITY_APPLICATION' kind,p.id bid,p.application_no num,p.title activityName,
           p.host_organization_id host,p.creator_id applicant,n.node_name node,p.submit_time created,
           NULL due,CONCAT('/applications?applicationId=',p.id) route
-        FROM activity_application p JOIN activity_approval_instance i ON i.application_id=p.id AND i.application_version=p.revision
-        JOIN activity_approval_node n ON n.instance_id=i.id AND n.node_sequence=i.current_step
+        FROM activity_application p JOIN wf_admin_flow i ON i.application_id=p.id AND i.application_version=p.revision
+        JOIN wf_admin_step n ON n.instance_id=i.id AND n.node_sequence=i.current_step
         JOIN organization o ON o.id=n.organization_id AND o.status=1
         WHERE p.application_status='PENDING_APPROVAL' AND i.approval_status='PENDING_APPROVAL'
           AND n.node_status='PENDING' AND p.creator_id<>:uid
@@ -43,7 +43,7 @@ public class TodoService {
         SELECT IF(i.kind='INITIAL','FUND_APPLICATION','FUND_ADJUSTMENT') kind,f.id bid,f.application_no num,
           COALESCE(a.activity_name,src.title) activityName,f.organizer_org_id host,i.submitter_id applicant,n.step_name node,
           i.submit_time created,NULL due,CONCAT(IF(i.kind='INITIAL','/finance/review?id=','/finance/adjust?id='),f.id) route
-        FROM activity_fund_approval_node n JOIN activity_fund_approval_instance i ON i.id=n.instance_id AND i.current_step=n.seq
+        FROM wf_fund_step n JOIN wf_fund_flow i ON i.id=n.instance_id AND i.current_step=n.seq
         JOIN activity_fund_application f ON f.id=i.fund_id AND f.version=i.version
         JOIN activity_application src ON src.id=f.source_application_id
         LEFT JOIN activity a ON a.id=f.activity_id
@@ -65,9 +65,9 @@ public class TodoService {
           a.activity_name activityName,f.organizer_org_id host,e.creator applicant,s.title node,e.created created,NULL due,
           CONCAT(IF(e.kind='PURCHASE','/finance/purchase?id=','/finance/claim?id='),f.id,'&doc=',e.id) route
         """+EXPENSE+"""
-        JOIN activity_expense_step s ON s.doc=e.id AND s.stage='PENDING'
+        JOIN wf_expense_step s ON s.doc=e.id AND s.stage='PENDING'
         WHERE e.kind IN ('PURCHASE','CLAIM') AND e.stage='PENDING' AND e.creator<>:uid AND s.org_id=:org
-          AND s.id=(SELECT MIN(z.id) FROM activity_expense_step z WHERE z.doc=e.id AND z.stage='PENDING')
+
         """+OPEN;
     private static final String DISBURSE="""
         SELECT 'FUND_DISBURSEMENT' kind,f.id bid,f.application_no num,a.activity_name activityName,
@@ -258,7 +258,7 @@ public class TodoService {
               FROM (
             """+FUND+"""
               ) task JOIN activity_fund_application f ON f.id=task.bid
-              JOIN activity_fund_approval_instance i ON i.fund_id=f.id AND i.version=f.version
+              JOIN wf_fund_flow i ON i.fund_id=f.id AND i.version=f.version
               UNION ALL
               SELECT task.kind,e.requested FROM (
             """+REVIEW+"""

@@ -48,7 +48,7 @@
     <select id="checkRefs" resultType="string">
         SELECT 'student_class' FROM student_class WHERE grade_id = #{id}
         UNION ALL
-        SELECT 'activity_grade_condition' FROM activity_grade_condition WHERE grade_id = #{id}
+        SELECT 'activity_requirement' FROM activity_requirement WHERE grade_id = #{id}
     </select>
 
 </mapper>

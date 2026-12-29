@@ -39,22 +39,22 @@
     <!-- 批量取候选活动的报名条件（一次查完，避免逐活动 N+1） -->
     <select id="selectMajorConditionRefs" resultType="com.xingong.activitymanage.student.vo.ActivityConditionRefVO">
         SELECT activity_id, major_id AS ref_id
-        FROM activity_major_condition
-        WHERE activity_id IN
+        FROM activity_requirement
+        WHERE requirement_type='MAJOR' AND activity_id IN
         <foreach collection="activityIds" item="item" open="(" separator="," close=")">#{item}</foreach>
     </select>
 
     <select id="selectGradeConditionRefs" resultType="com.xingong.activitymanage.student.vo.ActivityConditionRefVO">
         SELECT activity_id, grade_id AS ref_id
-        FROM activity_grade_condition
-        WHERE activity_id IN
+        FROM activity_requirement
+        WHERE requirement_type='GRADE' AND activity_id IN
         <foreach collection="activityIds" item="item" open="(" separator="," close=")">#{item}</foreach>
     </select>
 
     <select id="selectSkillConditionRefs" resultType="com.xingong.activitymanage.student.vo.ActivityConditionRefVO">
         SELECT activity_id, tag_id AS ref_id
-        FROM activity_skill_condition
-        WHERE activity_id IN
+        FROM activity_requirement
+        WHERE requirement_type='SKILL' AND activity_id IN
         <foreach collection="activityIds" item="item" open="(" separator="," close=")">#{item}</foreach>
     </select>
 

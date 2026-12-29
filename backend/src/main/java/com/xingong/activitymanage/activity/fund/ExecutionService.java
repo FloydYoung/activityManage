@@ -137,7 +137,9 @@ public class ExecutionService {
     }
     private Map<String,Object> finance(long key){
         var f=first("""
-            SELECT f.*,approved_amount-used_amount-awaiting_amount available FROM activity_fund_application f WHERE activity_id=?
+            SELECT f.*,
+            """ + FundService.AVAILABLE_SQL + " AS available " + """
+             FROM activity_fund_application f WHERE activity_id=?
             """,key);
         if(f.isEmpty() || (!Set.of("APPROVED","PENDING","ADJUSTING").contains(f.get("application_status"))
                 && new java.math.BigDecimal(Objects.toString(f.get("approved_amount"),"0")).signum()==0))
@@ -163,8 +165,8 @@ public class ExecutionService {
             var h=first("SELECT snapshot FROM activity_application_history WHERE application_id=? AND revision=?",p.get("id"),p.get("revision"));
             if(!h.isEmpty())m.put("form",parse(h.get("snapshot")).path("form").deepCopy());
             m.put("approvals",db.queryForList("""
-                SELECT i.application_version,n.node_name,n.organization_name,r.* FROM activity_approval_instance i
-                JOIN activity_approval_node n ON n.instance_id=i.id JOIN activity_approval_record r ON r.node_id=n.id
+                SELECT i.application_version,n.node_name,n.organization_name,r.* FROM wf_admin_flow i
+                JOIN wf_admin_step n ON n.instance_id=i.id JOIN wf_admin_decision r ON r.node_id=n.id
                 WHERE i.application_id=? ORDER BY r.id
                 """,p.get("id")));
         }

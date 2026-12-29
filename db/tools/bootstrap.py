@@ -1,5 +1,7 @@
 """首次部署。先使用 JDK 17 打包 backend，再运行本工具。"""
 import argparse
+import json
+from check_schema_consistency import snapshot, digest
 from contextlib import contextmanager
 from getpass import getpass
 import os
@@ -51,7 +53,14 @@ def target(name):
     with pymysql.connect(host=os.getenv('DB_HOST','127.0.0.1'),port=int(os.getenv('DB_PORT','3306')),
                          user=os.getenv('DB_USERNAME','root'),password=os.getenv('DB_PASSWORD') or getpass('MySQL 密码: '),
                          database=name,charset='utf8mb4',autocommit=False) as db:
+        baseline = json.loads((HERE.parent/'baseline.json').read_text(encoding='utf8'))
+        if digest(snapshot(db)) != baseline['structure_sha256']:
+            raise SystemExit('初始化前请核对数据库基线 '+baseline['version'])
+        # 同时验证投影视图可解析，避免依赖对象缺失或读取权限不足。
         with db.cursor() as cur:
+            for projection in ('wf_admin_rule','wf_admin_flow','wf_admin_step','wf_admin_decision',
+                               'wf_finance_rule','wf_fund_flow','wf_fund_step','wf_expense_step'):
+                cur.execute('SELECT * FROM '+projection+' LIMIT 0')
             cur.execute("""SELECT d.id FROM role_directory d
                            WHERE d.base_id IS NOT NULL AND d.scope='GLOBAL' AND d.code='ADMIN'
                            AND d.enabled=1 AND d.deleted=0 FOR UPDATE""")

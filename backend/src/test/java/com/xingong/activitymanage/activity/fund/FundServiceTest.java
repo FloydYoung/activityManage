@@ -40,6 +40,7 @@ class FundServiceTest {
 
     private final String prefix="ft"+UUID.randomUUID().toString().substring(0,8)+"_";
     private final List<String> tables=new ArrayList<>();
+    private final List<String> views=new ArrayList<>();
     private JdbcTemplate real;
     private TransactionTemplate tx;
     private FundService service;
@@ -74,13 +75,18 @@ class FundServiceTest {
         }finally{pool.shutdownNow();}
     }
     private void fixture(){
-        for(String name:List.of("activity_fund_application","activity_fund_approval_rule","activity_fund_approval_instance",
-                "activity_fund_approval_node","activity_fund_disbursement","activity_expense","activity_expense_step","activity_supplier","activity_invoice_link","activity_expense_payment")) table(name,"LIKE activity_manage."+name);
+        for(String name:List.of("activity_fund_application","workflow_rule","workflow_instance","workflow_record",
+                "workflow_node","workflow_fund_detail","activity_fund_disbursement","activity_expense","activity_supplier","activity_invoice_link","activity_expense_payment")) table(name,"LIKE activity_manage."+name);
+        for(String name:List.of("wf_finance_rule","wf_fund_flow","wf_fund_step","wf_expense_step")){
+            String projection=real.queryForObject("SELECT view_definition FROM information_schema.views WHERE table_schema='activity_manage' AND table_name=?",String.class,name);
+            real.execute("CREATE VIEW "+prefix+name+" AS "+projection.replace("`activity_manage`.`workflow_","`"+prefix+"workflow_"));
+            views.add(prefix+name);
+        }
         table("activity","(id bigint,activity_name varchar(30),type_id bigint,status int,creator_id bigint)");
         table("activity_type","(id bigint,type_name varchar(30))");
         table("activity_application","(id bigint,activity_id bigint,revision int,total_budget decimal(18,2),application_status varchar(30))");
         table("activity_application_budget","(id bigint,application_id bigint,budget_item varchar(30),quantity int,unit varchar(20),unit_price decimal(18,2),amount decimal(18,2),purpose text,remark text)");
-        table("activity_approval_instance","(application_id bigint,application_version int,approval_status varchar(30))");
+        table("wf_admin_flow","(application_id bigint,application_version int,approval_status varchar(30))");
         table("activity_organization","(activity_id bigint,organization_id bigint,organization_role varchar(20))");
         table("organization","(id bigint,parent_id bigint,org_name varchar(30),org_type varchar(30),status int)");
         table("sys_user","(id bigint,status int,real_name varchar(30))");
@@ -89,7 +95,7 @@ class FundServiceTest {
         table("org_builtin_assignment","(user_id bigint,organization_id bigint,status int,role_id bigint)");
         table("sys_file","(id bigint,original_name varchar(50))");
         for(String values:List.of("activity VALUES(1,'test',1,1,1)","activity_type VALUES(1,'type')",
-                "activity_application VALUES(1,1,1,90,'PENDING_APPROVAL')","activity_approval_instance VALUES(1,1,'APPROVED')",
+                "activity_application VALUES(1,1,1,90,'PENDING_APPROVAL')","wf_admin_flow VALUES(1,1,'APPROVED')",
                 "activity_application_budget VALUES(1,1,'book',1,'u',90,90,'','')","activity_organization VALUES(1,2,'HOST')",
                 "organization VALUES(1,null,'S','SCHOOL',1),(2,1,'C','COLLEGE',1),(3,1,'B','COLLEGE',1)",
                 "sys_user VALUES(1,1,'owner'),(2,1,'college'),(3,1,'school'),(4,1,'manager')",
@@ -238,6 +244,6 @@ class FundServiceTest {
             real.update("UPDATE "+prefix+"activity SET status=4");
             act(4,"CLOSE",0,0,"{}");
             assertThrows(BusinessException.class,()->submit(5,"INCREASE","1"));
-        } finally {for(String t:tables) real.execute("DROP TABLE "+t);}
+        } finally {for(String view:views) real.execute("DROP VIEW "+view);for(String t:tables) real.execute("DROP TABLE "+t);}
     }
 }

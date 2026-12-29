@@ -139,10 +139,10 @@ class RegistrationPendingManagerTest {
         }
         for (Long activityId : activityIds) {
             jdbcTemplate.update("DELETE FROM activity_change_log WHERE activity_id=?", activityId);
-            jdbcTemplate.update("DELETE FROM activity_major_condition WHERE activity_id=?", activityId);
-            jdbcTemplate.update("DELETE FROM activity_grade_condition WHERE activity_id=?", activityId);
-            jdbcTemplate.update("DELETE FROM activity_class_condition WHERE activity_id=?", activityId);
-            jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE activity_id=?", activityId);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id=?", activityId);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='GRADE' AND activity_id=?", activityId);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='CLASS' AND activity_id=?", activityId);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='SKILL' AND activity_id=?", activityId);
             jdbcTemplate.update("DELETE FROM registration WHERE activity_id=?", activityId);
         }
         for (Long studentId : studentIds) {
@@ -281,10 +281,10 @@ class RegistrationPendingManagerTest {
         Long otherMajor = jdbcTemplate.queryForObject(
                 "SELECT id FROM major WHERE major_name=?", Long.class, "其他专业" + s);
         majorIds.add(otherMajor);
-        jdbcTemplate.update("INSERT INTO activity_major_condition(activity_id,major_id) VALUES(?,?)",
+        jdbcTemplate.update("INSERT INTO activity_requirement(activity_id,major_id) VALUES(?,?)",
                 activity, otherMajor);
         assertThrows(BusinessException.class, () -> registrationService.confirmByManager(activity, pending));
-        jdbcTemplate.update("DELETE FROM activity_major_condition WHERE activity_id=?", activity);
+        jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id=?", activity);
         assertEquals(2, status(pending));
 
         // 容量已满

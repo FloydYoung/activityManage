@@ -23,7 +23,7 @@ public class TagAdminVO {
     private LocalDateTime createTime;
     /** 学生引用数（student_tag） */
     private Long studentRefCount;
-    /** 活动技能条件引用数（activity_skill_condition） */
+    /** 活动技能条件引用数（activity_requirement） */
     private Long activityRefCount;
     /** 活动兴趣标签引用数（activity_interest_tag） */
     private Long activityInterestRefCount;

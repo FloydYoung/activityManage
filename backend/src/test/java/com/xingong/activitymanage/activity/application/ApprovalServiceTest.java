@@ -142,7 +142,9 @@ class ApprovalServiceTest {
         verify(db,never()).start(any(),any(),any(),any());
         when(db.actors(2L,7L,false)).thenReturn(List.of(new Actor(10L,"C",true,false)));
         doAnswer(i->{i.<Flow>getArgument(3).id=11L;return null;}).when(db).start(any(),any(),any(),any());
+        when(db.submitted(11L,h.creatorId,h.id)).thenReturn(1);
         service.start(h,form);
+        verify(db).submitted(11L,h.creatorId,h.id);
         verify(db).start(eq(h),eq(d),eq(r),any());
         verify(db).node(11L,dept,"D",1);
         verify(db).node(11L,college,"C",2);

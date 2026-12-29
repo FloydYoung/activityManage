@@ -1,4 +1,4 @@
--- 高校学生活动管理系统 · v43 全新安装基线 · MySQL 8.0.22
+-- 高校学生活动管理系统 · v45 全新安装基线 · MySQL 8.0.22
 -- 仅在已选定的空库中以 mysql 批处理模式执行。遇错即停，禁止 --force。
 -- 禁止在已有库重放。已有库按版本增量升级。保留现有字符排序规则。
 SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci;
@@ -12,12 +12,6 @@ EXECUTE baseline_guard;
 DEALLOCATE PREPARE baseline_guard;
 ALTER DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
-CREATE TABLE `activity_fund_approval_rule` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '财务审批路线配置：主键',
-  `definition` json NOT NULL COMMENT '财务审批路线配置：经费、预算调整及费用审批组织路线规则',
-  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '财务审批路线配置：更新时间',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='财务审批路线配置';
 
 CREATE TABLE `activity_type` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '活动类型表：主键',
@@ -229,24 +223,6 @@ CREATE TABLE `activity_acceptance_rule` (
   CONSTRAINT `activity_acceptance_rule_ibfk_2` FOREIGN KEY (`extra_org`) REFERENCES `organization` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='按活动类型配置的成果验收与归档规则';
 
-CREATE TABLE `activity_approval_rule` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '立项审批路线及适用条件：主键',
-  `rule_name` varchar(100) NOT NULL COMMENT '立项审批路线及适用条件：规则名称',
-  `organization_type` varchar(32) NOT NULL COMMENT '立项审批路线及适用条件：适用主办组织类型',
-  `activity_type_id` bigint DEFAULT NULL COMMENT '立项审批路线及适用条件：活动类型，关联activity_type',
-  `min_budget` decimal(18,2) NOT NULL COMMENT '立项审批路线及适用条件：适用预算下限（元）',
-  `max_budget` decimal(18,2) DEFAULT NULL COMMENT '立项审批路线及适用条件：适用预算上限（元）',
-  `enabled` tinyint NOT NULL COMMENT '立项审批路线及适用条件：是否启用（1是、0否）',
-  `sort_order` int NOT NULL COMMENT '立项审批路线及适用条件：展示或匹配顺序',
-  `definition` json NOT NULL COMMENT '立项审批路线及适用条件：规则匹配条件和审批步骤配置',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '立项审批路线及适用条件：创建时间',
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '立项审批路线及适用条件：更新时间',
-  PRIMARY KEY (`id`),
-  KEY `idx_approval_rule` (`organization_type`,`enabled`,`sort_order`),
-  KEY `activity_type_id` (`activity_type_id`),
-  CONSTRAINT `activity_approval_rule_ibfk_1` FOREIGN KEY (`activity_type_id`) REFERENCES `activity_type` (`id`),
-  CONSTRAINT `activity_approval_rule_chk_1` CHECK (((`min_budget` >= 0) and ((`max_budget` is null) or (`max_budget` > `min_budget`))))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='立项审批路线及适用条件';
 
 CREATE TABLE `activity_supplier` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '组织供应商档案：主键',
@@ -384,7 +360,8 @@ CREATE TABLE `sys_file` (
   `original_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '原始文件名',
   `storage_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '存储文件名',
   `storage_path` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '存储路径',
-  `url` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '访问URL',
+  route_kind varchar(16) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT '受控文件路由类别，空值表示无展示路径',
+  url varchar(500) GENERATED ALWAYS AS (concat('/files/',route_kind,'/',storage_name)) VIRTUAL COMMENT '由路由类别及存储名生成，访问仍需鉴权',
   `content_type` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '文件类型',
   `file_size` bigint NOT NULL DEFAULT '0' COMMENT '文件大小(字节)',
   `uploader_id` bigint NOT NULL COMMENT '系统文件表：上传人ID，关联sys_user',
@@ -392,6 +369,7 @@ CREATE TABLE `sys_file` (
   PRIMARY KEY (`id`),
   KEY `idx_uploader_id` (`uploader_id`),
   CONSTRAINT `fk_file_uploader` FOREIGN KEY (`uploader_id`) REFERENCES `sys_user` (`id`),
+  CONSTRAINT ck_file_route CHECK (route_kind IN (_ascii'activity_poster',_ascii'activity_result')),
   CONSTRAINT `ck_file_size` CHECK ((`file_size` >= 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统文件表';
 
@@ -819,14 +797,6 @@ CREATE TABLE `activity_feedback_snapshot` (
   CONSTRAINT `activity_feedback_snapshot_ibfk_1` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='活动学生评价分析结果快照';
 
-CREATE TABLE `activity_grade_condition` (
-  `activity_id` bigint NOT NULL COMMENT '活动报名年级条件表：活动ID，关联activity',
-  `grade_id` bigint NOT NULL COMMENT '活动报名年级条件表：年级ID，关联grade',
-  PRIMARY KEY (`activity_id`,`grade_id`),
-  KEY `idx_grade_id` (`grade_id`),
-  CONSTRAINT `fk_agc_activity` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`),
-  CONSTRAINT `fk_agc_grade` FOREIGN KEY (`grade_id`) REFERENCES `grade` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='活动报名年级条件表';
 
 CREATE TABLE `activity_interest_tag` (
   `activity_id` bigint NOT NULL COMMENT '活动兴趣标签关联表：活动ID，关联activity',
@@ -838,14 +808,6 @@ CREATE TABLE `activity_interest_tag` (
   CONSTRAINT `fk_ait_tag` FOREIGN KEY (`tag_id`) REFERENCES `tag` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='活动兴趣标签关联表';
 
-CREATE TABLE `activity_major_condition` (
-  `activity_id` bigint NOT NULL COMMENT '活动报名专业条件表：活动ID，关联activity',
-  `major_id` bigint NOT NULL COMMENT '活动报名专业条件表：专业ID，关联major',
-  PRIMARY KEY (`activity_id`,`major_id`),
-  KEY `idx_major_id` (`major_id`),
-  CONSTRAINT `fk_amc_activity` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`),
-  CONSTRAINT `fk_amc_major` FOREIGN KEY (`major_id`) REFERENCES `major` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='活动报名专业条件表';
 
 CREATE TABLE `activity_organization` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '活动主办和承办组织：主键',
@@ -889,14 +851,6 @@ CREATE TABLE `activity_result` (
   CONSTRAINT `fk_ar_file` FOREIGN KEY (`file_id`) REFERENCES `sys_file` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='活动成果照片表';
 
-CREATE TABLE `activity_skill_condition` (
-  `activity_id` bigint NOT NULL COMMENT '活动报名技能条件表：活动ID，关联activity',
-  `tag_id` bigint NOT NULL COMMENT '活动报名技能条件表：技能标签ID，关联tag',
-  PRIMARY KEY (`activity_id`,`tag_id`),
-  KEY `idx_tag_id` (`tag_id`),
-  CONSTRAINT `fk_asc_activity` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`),
-  CONSTRAINT `fk_asc_tag` FOREIGN KEY (`tag_id`) REFERENCES `tag` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='活动报名技能条件表';
 
 
 CREATE TABLE `student_class` (
@@ -968,24 +922,6 @@ CREATE TABLE `activity_application_history` (
   CONSTRAINT `activity_application_history_ibfk_2` FOREIGN KEY (`operator_id`) REFERENCES `sys_user` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='立项申请版本与操作快照';
 
-CREATE TABLE `activity_application_participation_scope` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '立项申报的强制参与范围：主键',
-  `application_id` bigint NOT NULL COMMENT '立项申报的强制参与范围：关联立项申请，关联activity_application',
-  `scope_type` varchar(16) NOT NULL COMMENT '立项申报的强制参与范围：参与范围：SCHOOL学校、COLLEGE学院、DEPARTMENT系、CLASS班级',
-  `organization_id` bigint NOT NULL COMMENT '立项申报的强制参与范围：申报时强制参与组织，关联organization',
-  `class_id` bigint DEFAULT NULL COMMENT '立项申报的强制参与范围：目标班级，关联student_class',
-  `organization_name_snapshot` varchar(500) NOT NULL COMMENT '立项申报的强制参与范围：选择范围时的组织名称快照',
-  `target_id` bigint GENERATED ALWAYS AS (coalesce(`class_id`,`organization_id`)) STORED COMMENT '立项申报的强制参与范围：范围去重目标键',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '立项申报的强制参与范围：创建时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_scope` (`application_id`,`scope_type`,`target_id`),
-  KEY `idx_org` (`organization_id`),
-  KEY `idx_class` (`class_id`),
-  CONSTRAINT `activity_application_participation_scope_ibfk_1` FOREIGN KEY (`application_id`) REFERENCES `activity_application` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `activity_application_participation_scope_ibfk_2` FOREIGN KEY (`organization_id`) REFERENCES `organization` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `activity_application_participation_scope_ibfk_3` FOREIGN KEY (`class_id`) REFERENCES `student_class` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `activity_application_participation_scope_chk_1` CHECK ((((`scope_type` = _utf8mb4'CLASS') and (`class_id` is not null)) or ((`scope_type` in (_utf8mb4'COLLEGE',_utf8mb4'DEPARTMENT',_utf8mb4'SCHOOL')) and (`class_id` is null))))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='立项申报的强制参与范围';
 
 CREATE TABLE `activity_application_undertaking` (
   `application_id` bigint NOT NULL COMMENT '立项申报的承办组织：关联立项申请，关联activity_application',
@@ -996,14 +932,6 @@ CREATE TABLE `activity_application_undertaking` (
   CONSTRAINT `activity_application_undertaking_ibfk_2` FOREIGN KEY (`organization_id`) REFERENCES `organization` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='立项申报的承办组织';
 
-CREATE TABLE `activity_class_condition` (
-  `activity_id` bigint NOT NULL COMMENT '活动报名班级条件表：活动ID，关联activity',
-  `class_id` bigint NOT NULL COMMENT '活动报名班级条件表：班级ID，关联student_class',
-  PRIMARY KEY (`activity_id`,`class_id`),
-  KEY `idx_class_id` (`class_id`),
-  CONSTRAINT `fk_acc_activity` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`),
-  CONSTRAINT `fk_acc_class` FOREIGN KEY (`class_id`) REFERENCES `student_class` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='活动报名班级条件表';
 
 CREATE TABLE `activity_fund_application` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '活动经费申请及当前预算余额：主键',
@@ -1037,24 +965,6 @@ CREATE TABLE `activity_fund_application` (
   CONSTRAINT `activity_fund_application_chk_1` CHECK (((`requested_amount` > 0) and (`approved_amount` >= `paid_amount`) and (`paid_amount` >= 0) and (`used_amount` >= 0) and (`awaiting_amount` >= 0) and (`approved_amount` >= (`used_amount` + `awaiting_amount`))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='活动经费申请及当前预算余额';
 
-CREATE TABLE `activity_participation_scope` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '正式活动当前强制参与范围：主键',
-  `activity_id` bigint NOT NULL COMMENT '正式活动当前强制参与范围：正式活动，关联activity',
-  `scope_type` varchar(16) NOT NULL COMMENT '正式活动当前强制参与范围：参与范围：SCHOOL学校、COLLEGE学院、DEPARTMENT系、CLASS班级',
-  `organization_id` bigint NOT NULL COMMENT '正式活动当前强制参与范围：当前强制参与组织，关联organization',
-  `class_id` bigint DEFAULT NULL COMMENT '正式活动当前强制参与范围：目标班级，关联student_class',
-  `organization_name_snapshot` varchar(500) NOT NULL COMMENT '正式活动当前强制参与范围：选择范围时的组织名称快照',
-  `target_id` bigint GENERATED ALWAYS AS (coalesce(`class_id`,`organization_id`)) STORED COMMENT '正式活动当前强制参与范围：范围去重目标键',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '正式活动当前强制参与范围：创建时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_scope` (`activity_id`,`scope_type`,`target_id`),
-  KEY `idx_org` (`organization_id`),
-  KEY `idx_class` (`class_id`),
-  CONSTRAINT `activity_participation_scope_ibfk_1` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `activity_participation_scope_ibfk_2` FOREIGN KEY (`organization_id`) REFERENCES `organization` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `activity_participation_scope_ibfk_3` FOREIGN KEY (`class_id`) REFERENCES `student_class` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `activity_participation_scope_chk_1` CHECK ((((`scope_type` = _utf8mb4'CLASS') and (`class_id` is not null)) or ((`scope_type` in (_utf8mb4'COLLEGE',_utf8mb4'DEPARTMENT',_utf8mb4'SCHOOL')) and (`class_id` is null))))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='正式活动当前强制参与范围';
 
 CREATE TABLE `activity_update_version` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '生效活动变更的通知版本：主键',
@@ -1091,25 +1001,6 @@ CREATE TABLE `student` (
   CONSTRAINT `fk_student_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='学生表';
 
-CREATE TABLE `activity_approval_instance` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '立项行政审批实例：主键',
-  `application_id` bigint NOT NULL COMMENT '立项行政审批实例：关联立项申请，关联activity_application_history',
-  `application_version` int NOT NULL COMMENT '立项行政审批实例：立项申请版本，关联activity_application_history',
-  `rule_id` bigint NOT NULL COMMENT '立项行政审批实例：匹配的审批规则，关联activity_approval_rule',
-  `rule_snapshot` json NOT NULL COMMENT '立项行政审批实例：提交时冻结的审批规则及路线',
-  `allow_withdraw` tinyint NOT NULL COMMENT '立项行政审批实例：是否允许撤回',
-  `allow_global` tinyint NOT NULL COMMENT '立项行政审批实例：是否允许全局管理员例外办理',
-  `current_step` int DEFAULT NULL COMMENT '立项行政审批实例：当前审批序号',
-  `approval_status` varchar(32) NOT NULL DEFAULT 'PENDING_APPROVAL' COMMENT '立项行政审批实例：行政审批状态：PENDING_APPROVAL待审、APPROVED通过、RETURNED退回、REJECTED驳回、WITHDRAWN撤回',
-  `submit_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '立项行政审批实例：提交时间',
-  `finish_time` datetime DEFAULT NULL COMMENT '立项行政审批实例：办结时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_flow_version` (`application_id`,`application_version`),
-  UNIQUE KEY `uk_open_flow` (((case when (`approval_status` = _utf8mb4'PENDING_APPROVAL') then `application_id` else NULL end))),
-  KEY `rule_id` (`rule_id`),
-  CONSTRAINT `activity_approval_instance_ibfk_1` FOREIGN KEY (`application_id`, `application_version`) REFERENCES `activity_application_history` (`application_id`, `revision`),
-  CONSTRAINT `activity_approval_instance_ibfk_2` FOREIGN KEY (`rule_id`) REFERENCES `activity_approval_rule` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='立项行政审批实例';
 
 CREATE TABLE `activity_expense` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '采购、发票、报销及结算单据：主键',
@@ -1143,32 +1034,6 @@ CREATE TABLE `activity_expense` (
   CONSTRAINT `activity_expense_chk_1` CHECK (((`requested` >= 0) and (`approved` >= 0) and (`actual` >= 0)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='采购、发票、报销及结算单据';
 
-CREATE TABLE `activity_fund_approval_instance` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '初始经费和预算调整审批实例：主键',
-  `fund_id` bigint NOT NULL COMMENT '初始经费和预算调整审批实例：关联活动经费申请，关联activity_fund_application',
-  `version` int NOT NULL COMMENT '初始经费和预算调整审批实例：业务版本号',
-  `kind` enum('INITIAL','INCREASE','DECREASE') NOT NULL COMMENT '初始经费和预算调整审批实例：审批类别：INITIAL初始、INCREASE调增、DECREASE调减',
-  `submitter_id` bigint NOT NULL COMMENT '初始经费和预算调整审批实例：提交用户，关联sys_user',
-  `before_amount` decimal(18,2) NOT NULL COMMENT '初始经费和预算调整审批实例：调整前预算（元）',
-  `change_amount` decimal(18,2) NOT NULL COMMENT '初始经费和预算调整审批实例：申请变动金额（元）',
-  `target_amount` decimal(18,2) NOT NULL COMMENT '初始经费和预算调整审批实例：目标预算（元）',
-  `decision_amount` decimal(18,2) NOT NULL COMMENT '初始经费和预算调整审批实例：财务核定金额（元）',
-  `form_snapshot` json NOT NULL COMMENT '初始经费和预算调整审批实例：本次审批的预算明细及表单快照',
-  `rule_snapshot` json NOT NULL COMMENT '初始经费和预算调整审批实例：提交时冻结的审批规则及路线',
-  `source_revision` int NOT NULL COMMENT '初始经费和预算调整审批实例：来源立项修订版本',
-  `file_id` bigint DEFAULT NULL COMMENT '初始经费和预算调整审批实例：关联文件，关联sys_file',
-  `current_step` int NOT NULL DEFAULT '1' COMMENT '初始经费和预算调整审批实例：当前审批序号',
-  `stage` varchar(24) NOT NULL DEFAULT 'PENDING' COMMENT '初始经费和预算调整审批实例：审批进度：PENDING待审、APPROVED通过、REJECTED驳回、RETURNED退回、CANCELLED取消',
-  `submit_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '初始经费和预算调整审批实例：提交时间',
-  `finish_time` datetime DEFAULT NULL COMMENT '初始经费和预算调整审批实例：办结时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `fund_id` (`fund_id`,`version`),
-  KEY `submitter_id` (`submitter_id`),
-  KEY `file_id` (`file_id`),
-  CONSTRAINT `activity_fund_approval_instance_ibfk_1` FOREIGN KEY (`fund_id`) REFERENCES `activity_fund_application` (`id`),
-  CONSTRAINT `activity_fund_approval_instance_ibfk_2` FOREIGN KEY (`submitter_id`) REFERENCES `sys_user` (`id`),
-  CONSTRAINT `activity_fund_approval_instance_ibfk_3` FOREIGN KEY (`file_id`) REFERENCES `sys_file` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='初始经费和预算调整审批实例';
 
 CREATE TABLE `activity_update_recipient` (
   `version_id` bigint NOT NULL COMMENT '活动变更通知接收及确认记录：变更通知版本，关联activity_update_version',
@@ -1274,22 +1139,6 @@ CREATE TABLE `venue_booking` (
   CONSTRAINT `venue_booking_chk_2` CHECK ((`booking_status` in (_utf8mb4'PENDING',_utf8mb4'CONFIRMED',_utf8mb4'CANCELLED',_utf8mb4'COMPLETED')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='场地预约及占用时段';
 
-CREATE TABLE `activity_approval_node` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '立项审批冻结节点：主键',
-  `instance_id` bigint NOT NULL COMMENT '立项审批冻结节点：审批实例，关联activity_approval_instance',
-  `organization_id` bigint NOT NULL COMMENT '立项审批冻结节点：关联组织，关联organization',
-  `organization_name` varchar(100) NOT NULL COMMENT '立项审批冻结节点：冻结的审批组织名称',
-  `node_name` varchar(100) NOT NULL COMMENT '立项审批冻结节点：审批节点名称',
-  `node_sequence` int NOT NULL COMMENT '立项审批冻结节点：节点执行序号',
-  `assignment_mode` varchar(32) NOT NULL DEFAULT 'ANY_ADMIN' COMMENT '立项审批冻结节点：审批人员选取方式（ANY_ADMIN为任一合资格管理员）',
-  `node_status` varchar(32) NOT NULL COMMENT '立项审批冻结节点：节点状态：WAITING等待、PENDING待审、APPROVED通过、REJECTED驳回、RETURNED退回',
-  `process_time` datetime DEFAULT NULL COMMENT '立项审批冻结节点：节点办理时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_flow_step` (`instance_id`,`node_sequence`),
-  KEY `idx_node_inbox` (`organization_id`,`node_status`),
-  CONSTRAINT `activity_approval_node_ibfk_1` FOREIGN KEY (`instance_id`) REFERENCES `activity_approval_instance` (`id`),
-  CONSTRAINT `activity_approval_node_ibfk_2` FOREIGN KEY (`organization_id`) REFERENCES `organization` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='立项审批冻结节点';
 
 CREATE TABLE `activity_expense_payment` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '报销核销登记：主键',
@@ -1309,45 +1158,7 @@ CREATE TABLE `activity_expense_payment` (
   CONSTRAINT `activity_expense_payment_chk_1` CHECK ((`amount` > 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='报销核销登记';
 
-CREATE TABLE `activity_expense_step` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '费用单据审批步骤：主键',
-  `doc` bigint NOT NULL COMMENT '费用单据审批步骤：费用单据，关联activity_expense',
-  `org_id` bigint NOT NULL COMMENT '费用单据审批步骤：办理组织，关联organization',
-  `title` varchar(100) NOT NULL COMMENT '费用单据审批步骤：业务标题',
-  `stage` varchar(20) NOT NULL COMMENT '费用单据审批步骤：费用审批：WAITING等待、PENDING待审、APPROVED通过、RETURNED退回、REJECTED驳回、CANCELLED取消',
-  `actor` bigint DEFAULT NULL COMMENT '费用单据审批步骤：经办用户，关联sys_user',
-  `opinion` varchar(1000) DEFAULT NULL COMMENT '费用单据审批步骤：办理意见',
-  `amount` decimal(18,2) DEFAULT NULL COMMENT '费用单据审批步骤：金额（元）',
-  `handled` datetime DEFAULT NULL COMMENT '费用单据审批步骤：办理时间',
-  PRIMARY KEY (`id`),
-  KEY `doc` (`doc`),
-  KEY `actor` (`actor`),
-  KEY `idx_expense_inbox` (`org_id`,`stage`,`doc`),
-  CONSTRAINT `activity_expense_step_ibfk_1` FOREIGN KEY (`doc`) REFERENCES `activity_expense` (`id`),
-  CONSTRAINT `activity_expense_step_ibfk_2` FOREIGN KEY (`org_id`) REFERENCES `organization` (`id`),
-  CONSTRAINT `activity_expense_step_ibfk_3` FOREIGN KEY (`actor`) REFERENCES `sys_user` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='费用单据审批步骤';
 
-CREATE TABLE `activity_fund_approval_node` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '经费审批节点与核定记录：主键',
-  `instance_id` bigint NOT NULL COMMENT '经费审批节点与核定记录：审批实例，关联activity_fund_approval_instance',
-  `seq` int NOT NULL COMMENT '经费审批节点与核定记录：审批顺序',
-  `step_name` varchar(100) NOT NULL COMMENT '经费审批节点与核定记录：审批步骤名称',
-  `organization_id` bigint NOT NULL COMMENT '经费审批节点与核定记录：关联组织，关联organization',
-  `org_name` varchar(100) NOT NULL COMMENT '经费审批节点与核定记录：组织名称',
-  `stage` varchar(24) NOT NULL DEFAULT 'WAITING' COMMENT '经费审批节点与核定记录：节点进度：WAITING等待、PENDING待审、APPROVED通过、REJECTED驳回、RETURNED退回、CANCELLED取消',
-  `actor_id` bigint DEFAULT NULL COMMENT '经费审批节点与核定记录：办理用户，关联sys_user',
-  `opinion` varchar(1000) DEFAULT NULL COMMENT '经费审批节点与核定记录：办理意见',
-  `decision_amount` decimal(18,2) DEFAULT NULL COMMENT '经费审批节点与核定记录：财务核定金额（元）',
-  `handled_at` datetime DEFAULT NULL COMMENT '经费审批节点与核定记录：节点处理时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `instance_id` (`instance_id`,`seq`),
-  KEY `idx_finance_task` (`organization_id`,`stage`),
-  KEY `actor_id` (`actor_id`),
-  CONSTRAINT `activity_fund_approval_node_ibfk_1` FOREIGN KEY (`instance_id`) REFERENCES `activity_fund_approval_instance` (`id`),
-  CONSTRAINT `activity_fund_approval_node_ibfk_2` FOREIGN KEY (`organization_id`) REFERENCES `organization` (`id`),
-  CONSTRAINT `activity_fund_approval_node_ibfk_3` FOREIGN KEY (`actor_id`) REFERENCES `sys_user` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='经费审批节点与核定记录';
 
 CREATE TABLE `activity_fund_disbursement` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '经费分批拨付登记：主键',
@@ -1367,7 +1178,6 @@ CREATE TABLE `activity_fund_disbursement` (
   UNIQUE KEY `fund_id` (`fund_id`,`batch_no`),
   KEY `fund_id_2` (`fund_id`,`version`),
   KEY `operator_id` (`operator_id`),
-  CONSTRAINT `activity_fund_disbursement_ibfk_1` FOREIGN KEY (`fund_id`, `version`) REFERENCES `activity_fund_approval_instance` (`fund_id`, `version`),
   CONSTRAINT `activity_fund_disbursement_ibfk_2` FOREIGN KEY (`operator_id`) REFERENCES `sys_user` (`id`),
   CONSTRAINT `activity_fund_disbursement_chk_1` CHECK ((`amount` > 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='经费分批拨付登记';
@@ -1497,21 +1307,6 @@ CREATE TABLE `venue_booking_history` (
   CONSTRAINT `venue_booking_history_ibfk_2` FOREIGN KEY (`operator_id`) REFERENCES `sys_user` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='场地预约操作版本';
 
-CREATE TABLE `activity_approval_record` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '立项审批人员办理记录：主键',
-  `node_id` bigint NOT NULL COMMENT '立项审批人员办理记录：审批节点，关联activity_approval_node',
-  `approver_id` bigint NOT NULL COMMENT '立项审批人员办理记录：审批用户，关联sys_user',
-  `approver_name` varchar(100) NOT NULL COMMENT '立项审批人员办理记录：办理时审批人姓名',
-  `action` varchar(20) NOT NULL COMMENT '立项审批人员办理记录：行政审批操作：APPROVE同意、REJECT驳回、RETURN退回',
-  `opinion` varchar(1000) NOT NULL COMMENT '立项审批人员办理记录：办理意见',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '立项审批人员办理记录：创建时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `node_id` (`node_id`),
-  KEY `approver_id` (`approver_id`),
-  CONSTRAINT `activity_approval_record_ibfk_1` FOREIGN KEY (`node_id`) REFERENCES `activity_approval_node` (`id`),
-  CONSTRAINT `activity_approval_record_ibfk_2` FOREIGN KEY (`approver_id`) REFERENCES `sys_user` (`id`),
-  CONSTRAINT `activity_approval_record_chk_1` CHECK ((`action` in (_utf8mb4'APPROVE',_utf8mb4'RETURN',_utf8mb4'REJECT',_utf8mb4'WITHDRAW')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='立项审批人员办理记录';
 
 CREATE TABLE `special_grant` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '跨组织专项授权：主键',
@@ -1519,7 +1314,7 @@ CREATE TABLE `special_grant` (
   `recipient_org` bigint NOT NULL COMMENT '跨组织专项授权：接受授权组织，关联organization',
   `kind` varchar(32) NOT NULL COMMENT '跨组织专项授权：授权用途：APPROVAL_HANDLE审批、ACCEPTANCE_HANDLE验收、ACTIVITY_VIEW查阅、ACTIVITY_COLLABORATE协作、EXECUTION_MANAGE执行',
   `activity_id` bigint DEFAULT NULL COMMENT '跨组织专项授权：正式活动，关联activity',
-  `approval_node` bigint DEFAULT NULL COMMENT '跨组织专项授权：限定的审批节点，关联activity_approval_node',
+  `approval_node` bigint DEFAULT NULL COMMENT '跨组织专项授权：限定的审批节点，关联workflow_node',
   `acceptance_record` bigint DEFAULT NULL COMMENT '跨组织专项授权：限定的验收记录，关联activity_execution_record',
   `starts` datetime NOT NULL COMMENT '跨组织专项授权：授权开始时间',
   `ends` datetime NOT NULL COMMENT '跨组织专项授权：授权截止时间',
@@ -1541,7 +1336,6 @@ CREATE TABLE `special_grant` (
   CONSTRAINT `special_grant_ibfk_1` FOREIGN KEY (`issuer_org`) REFERENCES `organization` (`id`),
   CONSTRAINT `special_grant_ibfk_2` FOREIGN KEY (`recipient_org`) REFERENCES `organization` (`id`),
   CONSTRAINT `special_grant_ibfk_3` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`),
-  CONSTRAINT `special_grant_ibfk_4` FOREIGN KEY (`approval_node`) REFERENCES `activity_approval_node` (`id`),
   CONSTRAINT `special_grant_ibfk_5` FOREIGN KEY (`acceptance_record`) REFERENCES `activity_execution_record` (`id`),
   CONSTRAINT `special_grant_ibfk_6` FOREIGN KEY (`issued_by`) REFERENCES `sys_user` (`id`),
   CONSTRAINT `special_grant_ibfk_7` FOREIGN KEY (`revoked_by`) REFERENCES `sys_user` (`id`),
@@ -1565,6 +1359,47 @@ CREATE TABLE `special_grant_log` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='专项授权操作记录';
 
 -- 仅投影有效内置角色。id 为目录主键，base_id 仅供旧 API 和历史记录使用。
+CREATE TABLE `activity_requirement` (
+  id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT '报名条件主键',
+  activity_id bigint NOT NULL COMMENT '正式活动',
+  major_id bigint NULL COMMENT '专业条件',
+  grade_id bigint NULL COMMENT '年级条件',
+  class_id bigint NULL COMMENT '班级条件',
+  tag_id bigint NULL COMMENT '技能条件，不含兴趣偏好',
+  requirement_type varchar(8) GENERATED ALWAYS AS (CASE WHEN major_id IS NOT NULL THEN 'MAJOR' WHEN grade_id IS NOT NULL THEN 'GRADE' WHEN class_id IS NOT NULL THEN 'CLASS' ELSE 'SKILL' END) VIRTUAL COMMENT '按唯一目标推导条件类别',
+  target_key bigint GENERATED ALWAYS AS (coalesce(major_id,grade_id,class_id,tag_id)) VIRTUAL COMMENT '同类目标去重键',
+  UNIQUE KEY uk_requirement(activity_id,requirement_type,target_key),
+  CONSTRAINT ck_requirement_one CHECK ((major_id IS NOT NULL)+(grade_id IS NOT NULL)+(class_id IS NOT NULL)+(tag_id IS NOT NULL)=1),
+  FOREIGN KEY (activity_id) REFERENCES activity(id),
+  FOREIGN KEY (major_id) REFERENCES major(id),
+  FOREIGN KEY (grade_id) REFERENCES grade(id),
+  FOREIGN KEY (class_id) REFERENCES student_class(id),
+  FOREIGN KEY (tag_id) REFERENCES tag(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='正式活动报名条件';
+
+CREATE TABLE `participation_scope` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '立项或正式活动强制参与范围：主键',
+  `application_id` bigint DEFAULT NULL COMMENT '立项申请',
+  `activity_id` bigint DEFAULT NULL COMMENT '立项或正式活动强制参与范围：正式活动，关联activity',
+  `scope_type` varchar(16) NOT NULL COMMENT '立项或正式活动强制参与范围：参与范围：SCHOOL学校、COLLEGE学院、DEPARTMENT系、CLASS班级',
+  `organization_id` bigint NOT NULL COMMENT '立项或正式活动强制参与范围：当前强制参与组织，关联organization',
+  `class_id` bigint DEFAULT NULL COMMENT '立项或正式活动强制参与范围：目标班级，关联student_class',
+  `organization_name_snapshot` varchar(500) NOT NULL COMMENT '立项或正式活动强制参与范围：选择范围时的组织名称快照',
+  `target_id` bigint GENERATED ALWAYS AS (coalesce(`class_id`,`organization_id`)) STORED COMMENT '立项或正式活动强制参与范围：范围去重目标键',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '立项或正式活动强制参与范围：创建时间',
+  UNIQUE KEY uk_application_scope(application_id,scope_type,target_id),
+  CONSTRAINT fk_scope_app FOREIGN KEY (application_id) REFERENCES activity_application(id) ON DELETE CASCADE,
+  CONSTRAINT ck_scope_owner CHECK ((activity_id IS NULL) <> (application_id IS NULL)),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_scope` (`activity_id`,`scope_type`,`target_id`),
+  KEY `idx_org` (`organization_id`),
+  KEY `idx_class` (`class_id`),
+  CONSTRAINT `participation_scope_ibfk_1` FOREIGN KEY (`activity_id`) REFERENCES `activity` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `participation_scope_ibfk_2` FOREIGN KEY (`organization_id`) REFERENCES `organization` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `participation_scope_ibfk_3` FOREIGN KEY (`class_id`) REFERENCES `student_class` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `participation_scope_chk_1` CHECK ((((`scope_type` = _utf8mb4'CLASS') and (`class_id` is not null)) or ((`scope_type` in (_utf8mb4'COLLEGE',_utf8mb4'DEPARTMENT',_utf8mb4'SCHOOL')) and (`class_id` is null))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='立项或正式活动强制参与范围';
+
 CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW builtin_global_role AS
 SELECT id,base_id,code role_code,name role_name,description FROM role_directory
 WHERE scope='GLOBAL' AND base_id IS NOT NULL AND enabled=1 AND deleted=0
@@ -1611,12 +1446,166 @@ select `g`.`id` AS `id`,`g`.`directory_id` AS `directory_id`,`g`.`user_id` AS `u
  left
  join `sys_user_organization` `m` on(((`m`.`id` = `g`.`membership_id`) and (`m`.`user_id` = `u`.`id`) and (`m`.`organization_id` = `g`.`organization_id`) and (`m`.`status` = 1))));
 
+CREATE TABLE workflow_rule (
+ id bigint NOT NULL AUTO_INCREMENT COMMENT '域内规则编号，保留原始引用',
+ domain varchar(10) NOT NULL COMMENT '行政或财务规则域',
+ definition json NOT NULL COMMENT '唯一规则定义，含有序步骤及额外组织',
+ rule_name varchar(100) AS (definition->>'$.name') VIRTUAL COMMENT '名称',
+ organization_type varchar(32) AS (definition->>'$.type') VIRTUAL COMMENT '主办组织类型',
+ organization_id bigint AS (nullif(definition->>'$.organizationId','null')) STORED COMMENT '指定主办组织',
+ activity_type_id bigint AS (nullif(definition->>'$.activityTypeId','null')) STORED COMMENT '活动类别',
+ min_budget decimal(18,2) AS (definition->>'$.min') VIRTUAL COMMENT '金额下界含',
+ max_budget decimal(18,2) AS (nullif(definition->>'$.max','null')) VIRTUAL COMMENT '金额上界不含',
+ enabled tinyint AS (definition->>'$.enabled'='true') VIRTUAL COMMENT '启用',
+ sort_order int AS (definition->>'$.priority') VIRTUAL COMMENT '优先级',
+ revision int NOT NULL DEFAULT 1 COMMENT '规则修订号，从迁移时起计',
+ create_time datetime DEFAULT NULL COMMENT '原创建时间，未记录为空',
+ update_time datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间',
+ PRIMARY KEY(id,domain),
+ KEY ix_match(domain,enabled,organization_type,sort_order,activity_type_id,min_budget),
+ FOREIGN KEY(organization_id) REFERENCES organization(id),
+ FOREIGN KEY(activity_type_id) REFERENCES activity_type(id),
+ CHECK(domain IN ('ADMIN','FINANCE') AND min_budget IS NOT NULL AND min_budget>=0 AND (max_budget IS NULL OR max_budget>min_budget)),
+ CHECK(json_type(definition->'$.steps')='ARRAY' AND json_length(definition->'$.steps')>0 AND json_contains_path(definition,'all','$.steps','$.enabled','$.priority','$.type','$.name'))
+) ENGINE=InnoDB COMMENT='统一审批规则，匹配列从定义单向派生';
+
+CREATE TABLE workflow_fund_detail (
+ fund_id bigint NOT NULL COMMENT '经费申请',
+ version int NOT NULL COMMENT '经费版本，拨付引用',
+ kind varchar(12) NOT NULL COMMENT '初始、追加或调减',
+ before_amount decimal(18,2) NOT NULL COMMENT '调整前',
+ change_amount decimal(18,2) NOT NULL COMMENT '变动额',
+ target_amount decimal(18,2) NOT NULL COMMENT '申请目标',
+ decision_amount decimal(18,2) NOT NULL COMMENT '当前核定结果',
+ form_snapshot json NOT NULL COMMENT '申请材料快照',
+ source_revision int NOT NULL COMMENT '来源立项版本',
+ file_id bigint COMMENT '说明附件',
+ PRIMARY KEY(fund_id,version),
+ UNIQUE KEY uk_detail_type(fund_id,version,kind),
+ FOREIGN KEY(fund_id) REFERENCES activity_fund_application(id),
+ FOREIGN KEY(file_id) REFERENCES sys_file(id),
+ CHECK(kind IN ('INITIAL','INCREASE','DECREASE'))
+) ENGINE=InnoDB COMMENT='财务审批专属预算版本';
+
+ALTER TABLE activity_expense ADD UNIQUE KEY uk_expense_type(id,kind);
+
+CREATE TABLE workflow_instance (
+ id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT '流程主键',
+ legacy_id bigint COMMENT '原行政或财务实例编号，费用取原单据编号',
+ kind varchar(12) NOT NULL COMMENT '行政、初始、调增、调减、采购、报销',
+ domain varchar(10) AS (if(kind='ADMIN','ADMIN','FINANCE')) STORED COMMENT '规则域',
+ submitter_id bigint NOT NULL COMMENT '申请人',
+ host_id bigint NOT NULL COMMENT '主办组织',
+ application_id bigint COMMENT '行政立项',
+ application_version int COMMENT '行政审批对应立项版本',
+ fund_id bigint COMMENT '财务版本归属',
+ version int COMMENT '财务版本',
+ doc bigint COMMENT '采购或报销单',
+ doc_kind enum('PURCHASE','CLAIM','INVOICE','CLOSE') AS (if(doc is null,null,kind)) STORED COMMENT '单据外键类型约束',
+ rule_id bigint COMMENT '历史费用单据未记录规则时为空',
+ rule_snapshot json COMMENT '提交时的原始规则快照',
+ allow_withdraw tinyint NOT NULL DEFAULT 0 COMMENT '撤回策略',
+ allow_global tinyint NOT NULL DEFAULT 0 COMMENT '行政例外',
+ current_step int COMMENT '当前步骤',
+ stage varchar(32) NOT NULL COMMENT '审批状态',
+ submit_time datetime DEFAULT CURRENT_TIMESTAMP COMMENT '发起时间',
+ finish_time datetime COMMENT '完成时间',
+ revision int NOT NULL DEFAULT 1 COMMENT '并发版本',
+ UNIQUE KEY uk_lane(id,kind),
+ UNIQUE KEY uk_origin(kind,legacy_id),
+ UNIQUE KEY uk_project(application_id,application_version),
+ UNIQUE KEY uk_open_project(((case when stage='PENDING_APPROVAL' then application_id else null end))),
+ UNIQUE KEY uk_finance(fund_id,version,kind),
+ UNIQUE KEY uk_doc(doc,doc_kind),
+ FOREIGN KEY(application_id,application_version) REFERENCES activity_application_history(application_id,revision),
+ FOREIGN KEY(fund_id,version,kind) REFERENCES workflow_fund_detail(fund_id,version,kind),
+ FOREIGN KEY(doc,doc_kind) REFERENCES activity_expense(id,kind),
+ FOREIGN KEY(rule_id,domain) REFERENCES workflow_rule(id,domain),
+ FOREIGN KEY(submitter_id) REFERENCES sys_user(id),
+ FOREIGN KEY(host_id) REFERENCES organization(id),
+ CHECK((application_id IS NOT NULL)+(fund_id IS NOT NULL)+(doc IS NOT NULL)=1
+  AND (application_id IS NULL)=(application_version IS NULL) AND (fund_id IS NULL)=(version IS NULL)
+  AND ((kind='ADMIN' AND application_id IS NOT NULL) OR (kind IN ('INITIAL','INCREASE','DECREASE') AND fund_id IS NOT NULL) OR (kind IN ('PURCHASE','CLAIM') AND doc IS NOT NULL))
+  AND (kind='ADMIN' OR (allow_global=0 AND allow_withdraw=0))),
+ CHECK(stage IN ('PENDING_APPROVAL','PENDING','APPROVED','REJECTED','RETURNED','WITHDRAWN'))
+) ENGINE=InnoDB COMMENT='统一审批实例，三类业务外键互斥';
+
+CREATE TABLE workflow_node (
+ id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT '统一节点编号',
+ instance_id bigint NOT NULL COMMENT '流程实例',
+ kind varchar(12) NOT NULL COMMENT '实例业务类型',
+ legacy_id bigint COMMENT '原节点或单据步骤编号',
+ organization_id bigint NOT NULL COMMENT '办理组织',
+ organization_name varchar(100) COMMENT '冻结名称，原费用步骤未记录',
+ node_name varchar(100) NOT NULL COMMENT '节点标题',
+ node_sequence int NOT NULL COMMENT '顺序从一开始',
+ assignment_mode varchar(32) NOT NULL DEFAULT 'ANY_ADMIN' COMMENT '办理资格',
+ node_status varchar(32) NOT NULL COMMENT '节点状态',
+ process_time datetime COMMENT '办理时间',
+ UNIQUE KEY uk_origin(kind,legacy_id),
+ UNIQUE KEY uk_sequence(instance_id,node_sequence),
+ UNIQUE KEY uk_current(((case when node_status='PENDING' then instance_id else null end))),
+ UNIQUE KEY uk_action(id,instance_id),
+ KEY ix_inbox(organization_id,node_status,kind),
+ FOREIGN KEY(instance_id,kind) REFERENCES workflow_instance(id,kind),
+ FOREIGN KEY(organization_id) REFERENCES organization(id),
+ CHECK(node_sequence>0 AND node_status IN ('PENDING','WAITING','CANCELLED','APPROVED','RETURNED','REJECTED','WITHDRAWN')),
+ CHECK((kind='ADMIN' AND assignment_mode='ANY_ADMIN') OR (kind<>'ADMIN' AND assignment_mode='FINANCE_APPROVER'))
+) ENGINE=InnoDB COMMENT='顺序审批节点，每条路线最多一个待处理节点';
+
+CREATE TABLE workflow_record (
+ id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT '审批轨迹编号',
+ instance_id bigint NOT NULL COMMENT '所属实例',
+ node_id bigint COMMENT '提交类事件无节点',
+ origin varchar(20) NOT NULL DEFAULT 'LIVE' COMMENT '原始记录、旧节点转换或新操作',
+ legacy_id bigint COMMENT '原记录或旧节点编号',
+ approver_id bigint NOT NULL COMMENT '操作人',
+ approver_name varchar(100) COMMENT '原审批人名称快照',
+ action varchar(20) NOT NULL COMMENT '操作类型',
+ opinion varchar(1000) COMMENT '意见',
+ amount decimal(18,2) COMMENT '单步核定金额',
+ create_time datetime DEFAULT CURRENT_TIMESTAMP COMMENT '实际业务时间',
+ UNIQUE KEY uk_source(origin,legacy_id),
+ UNIQUE KEY uk_decision(node_id,instance_id),
+ FOREIGN KEY(instance_id) REFERENCES workflow_instance(id),
+ FOREIGN KEY(node_id,instance_id) REFERENCES workflow_node(id,instance_id),
+ FOREIGN KEY(approver_id) REFERENCES sys_user(id),
+ CHECK((node_id IS NULL AND action IN ('SUBMIT','RESUBMIT','WITHDRAW')) OR (node_id IS NOT NULL AND action IN ('APPROVE','RETURN','REJECT','WITHDRAW')))
+) ENGINE=InnoDB COMMENT='审批操作历史及旧记录来源映射';
+CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW wf_admin_rule AS
+ SELECT id,rule_name,organization_type,activity_type_id,min_budget,max_budget,enabled,sort_order,definition,create_time,update_time,organization_id FROM workflow_rule WHERE domain='ADMIN';
+CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW wf_admin_flow AS
+ SELECT id,application_id,application_version,rule_id,rule_snapshot,allow_withdraw,allow_global,current_step,stage approval_status,submit_time,finish_time FROM workflow_instance WHERE kind='ADMIN';
+CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW wf_admin_step AS
+ SELECT id,instance_id,organization_id,organization_name,node_name,node_sequence,assignment_mode,node_status,process_time FROM workflow_node WHERE kind='ADMIN';
+CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW wf_admin_decision AS
+ SELECT r.id,r.node_id,r.approver_id,r.approver_name,r.action,r.opinion,r.create_time FROM workflow_record r JOIN wf_admin_step n ON r.node_id=n.id;
+CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW wf_finance_rule AS
+ SELECT id,definition,update_time,enabled,organization_type,organization_id,activity_type_id,min_budget,max_budget,sort_order FROM workflow_rule WHERE domain='FINANCE';
+CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW wf_fund_flow AS
+ SELECT i.id,d.fund_id,d.version,i.kind,i.submitter_id,d.before_amount,d.change_amount,d.target_amount,d.decision_amount,d.form_snapshot,i.rule_snapshot,d.source_revision,d.file_id,i.current_step,i.stage,i.submit_time,i.finish_time
+ FROM workflow_instance i JOIN workflow_fund_detail d ON d.fund_id=i.fund_id AND d.version=i.version;
+CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW wf_fund_step AS
+ SELECT n.id,n.instance_id,n.node_sequence seq,n.node_name step_name,n.organization_id,n.organization_name org_name,n.node_status stage,r.approver_id actor_id,r.opinion,r.amount decision_amount,n.process_time handled_at
+ FROM workflow_node n LEFT JOIN workflow_record r ON r.node_id=n.id WHERE n.kind IN ('INITIAL','INCREASE','DECREASE');
+CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW wf_expense_step AS
+ SELECT n.id,i.doc,n.organization_id org_id,n.node_name title,n.node_status stage,r.approver_id actor,r.opinion,r.amount,n.process_time handled,n.node_sequence,n.instance_id
+ FROM workflow_instance i JOIN workflow_node n ON n.instance_id=i.id LEFT JOIN workflow_record r ON r.node_id=n.id WHERE i.doc IS NOT NULL;
+ALTER TABLE tag_category ADD UNIQUE KEY uk_category_kind(id,tag_type);
+ALTER TABLE tag DROP FOREIGN KEY fk_tag_category, DROP INDEX idx_tag_category_id,
+ ADD CONSTRAINT fk_tag_category_type FOREIGN KEY(category_id,tag_type) REFERENCES tag_category(id,tag_type);
+ALTER TABLE activity_fund_disbursement
+ ADD CONSTRAINT fk_disbursement_version FOREIGN KEY(fund_id,version) REFERENCES workflow_fund_detail(fund_id,version);
+ALTER TABLE workflow_node ADD UNIQUE KEY uk_node_lane(id,kind);
+ALTER TABLE special_grant DROP INDEX approval_node,
+ ADD approval_kind varchar(12) AS (if(approval_node is null,null,'ADMIN')) STORED COMMENT '专项授权仅限行政审批节点',
+ ADD CONSTRAINT fk_grant_admin FOREIGN KEY(approval_node,approval_kind) REFERENCES workflow_node(id,kind);
 CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `special_grant_active` AS
 select `g`.`id` AS `id`,`g`.`issuer_org` AS `issuer_org`,`g`.`recipient_org` AS `recipient_org`,`g`.`kind` AS `kind`,`g`.`activity_id` AS `activity_id`,`g`.`approval_node` AS `approval_node`,`g`.`acceptance_record` AS `acceptance_record`,`g`.`starts` AS `starts`,`g`.`ends` AS `ends`,`g`.`reason` AS `reason`,`g`.`issued_by` AS `issued_by`,`g`.`created` AS `created`,`g`.`revoked` AS `revoked`,`g`.`revoked_by` AS `revoked_by`,`g`.`reminded` AS `reminded` from ((`special_grant` `g`
  join `organization` `src` on(((`src`.`id` = `g`.`issuer_org`) and (`src`.`status` = 1))))
  join `organization` `dst` on(((`dst`.`id` = `g`.`recipient_org`) and (`dst`.`status` = 1))))
- where ((`g`.`revoked` is null) and (now() >= `g`.`starts`) and (now() < `g`.`ends`) and (exists(select 1 from ((`activity_approval_node` `n`
- join `activity_approval_instance` `i` on((`i`.`id` = `n`.`instance_id`)))
+ where ((`g`.`revoked` is null) and (now() >= `g`.`starts`) and (now() < `g`.`ends`) and (exists(select 1 from ((`wf_admin_step` `n`
+ join `wf_admin_flow` `i` on((`i`.`id` = `n`.`instance_id`)))
  join `activity_application` `p` on(((`p`.`id` = `i`.`application_id`) and (`p`.`revision` = `i`.`application_version`))))
  where ((`n`.`id` = `g`.`approval_node`) and (`n`.`organization_id` = `g`.`issuer_org`) and (`n`.`node_sequence` = `i`.`current_step`) and (`n`.`node_status` = 'PENDING') and (`i`.`approval_status` = 'PENDING_APPROVAL') and (`p`.`application_status` = 'PENDING_APPROVAL'))) or exists(select 1 from ((`activity` `a`
  join `activity_organization` `h` on(((`h`.`activity_id` = `a`.`id`) and (`h`.`organization_role` = 'HOST'))))

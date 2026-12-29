@@ -208,10 +208,10 @@ class PostponeKeyChangeTest {
                     + "(SELECT id FROM registration WHERE activity_id=?)", aid);
             jdbcTemplate.update("DELETE FROM registration WHERE activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity_change_log WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_major_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_grade_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_class_condition WHERE activity_id=?", aid);
-            jdbcTemplate.update("DELETE FROM activity_skill_condition WHERE activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='GRADE' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='CLASS' AND activity_id=?", aid);
+            jdbcTemplate.update("DELETE FROM activity_requirement WHERE requirement_type='SKILL' AND activity_id=?", aid);
             jdbcTemplate.update("DELETE FROM activity WHERE id=?", aid);
         }
         for (long sid : studentIds) {
@@ -693,7 +693,7 @@ class PostponeKeyChangeTest {
                 () -> activityService.changeKeyInfo(activityId, dto));
         assertTrue(ex.getMessage().contains("不再符合条件"));
         assertEquals(0L, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activity_major_condition WHERE activity_id=?",
+                "SELECT COUNT(*) FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id=?",
                 Long.class, activityId), "条件变更失败必须整体回滚");
     }
 
@@ -707,7 +707,7 @@ class PostponeKeyChangeTest {
         Long skillTagId = jdbcTemplate.queryForObject(
                 "SELECT id FROM tag WHERE tag_type=2 ORDER BY id LIMIT 1", Long.class);
         // 夹具：活动已有技能条件，且该学生不满足；用于证明“条件原样回传”不应触发复核
-        jdbcTemplate.update("INSERT INTO activity_skill_condition(activity_id, tag_id) VALUES(?,?)",
+        jdbcTemplate.update("INSERT INTO activity_requirement(activity_id, tag_id) VALUES(?,?)",
                 activityId, skillTagId);
 
         ActivityKeyChangeDTO dto = new ActivityKeyChangeDTO();
@@ -723,7 +723,7 @@ class PostponeKeyChangeTest {
                 "SELECT location FROM activity WHERE id=?", String.class, activityId));
         assertEquals(1, registrationStatus(activityId, studentId), "报名状态不得变化");
         assertEquals(1L, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activity_skill_condition WHERE activity_id=?",
+                "SELECT COUNT(*) FROM activity_requirement WHERE requirement_type='SKILL' AND activity_id=?",
                 Long.class, activityId), "条件记录应保持不变");
         assertEquals(0L, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM activity_change_log WHERE activity_id=? AND change_type='KEY_CHANGE' "
@@ -779,7 +779,7 @@ class PostponeKeyChangeTest {
         assertEquals(1, registrationStatus(activityId, studentId),
                 "失败后报名不得停留在待确认");
         assertEquals(0L, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activity_major_condition WHERE activity_id=?",
+                "SELECT COUNT(*) FROM activity_requirement WHERE requirement_type='MAJOR' AND activity_id=?",
                 Long.class, activityId), "条件写入必须回滚");
         assertEquals(0L, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM activity_change_log WHERE activity_id=?",

@@ -42,13 +42,13 @@ public class ParallelApproval {
 
     boolean prepare(ApplicationMapper.Header h, ApprovalMapper.Definition rule,List<ApprovalMapper.Org> route,boolean preview) {
         var versions=sql.queryForList("""
-            SELECT i.application_version FROM activity_application a JOIN activity_approval_instance i
+            SELECT i.application_version FROM activity_application a JOIN wf_admin_flow i
             ON i.application_id=a.id AND i.application_version=a.admin_revision
             WHERE a.id=? AND i.approval_status='APPROVED' AND i.rule_id=? AND i.rule_snapshot=CAST(? AS JSON)
             """,Integer.class,h.id,rule.id(),rule.definition());
         boolean reuse=!versions.isEmpty() && route.stream().map(ApprovalMapper.Org::id).toList().equals(
             sql.queryForList("""
-                SELECT n.organization_id FROM activity_approval_node n JOIN activity_approval_instance i ON i.id=n.instance_id
+                SELECT n.organization_id FROM wf_admin_step n JOIN wf_admin_flow i ON i.id=n.instance_id
                 WHERE i.application_id=? AND i.application_version=? ORDER BY n.node_sequence
                 """,Long.class,h.id,versions.get(0)))
             && administrative(snapshot(h.id,versions.get(0))).equals(administrative(snapshot(h.id,h.revision)));
@@ -58,7 +58,7 @@ public class ParallelApproval {
 
     boolean approvedAdmin(long id) {
         return sql.queryForObject("""
-            SELECT COUNT(*) FROM activity_application a JOIN activity_approval_instance i
+            SELECT COUNT(*) FROM activity_application a JOIN wf_admin_flow i
             ON i.application_id=a.id AND i.application_version=COALESCE(a.admin_revision,a.revision)
             WHERE a.id=? AND i.approval_status='APPROVED'
             """,Integer.class,id)==1;
@@ -66,10 +66,10 @@ public class ParallelApproval {
 
     public void stopFund(long id) {
         sql.update("""
-            UPDATE activity_fund_application f JOIN activity_fund_approval_instance i ON i.fund_id=f.id AND i.version=f.version
-            JOIN activity_fund_approval_node n ON n.instance_id=i.id
-            SET f.application_status='WITHDRAWN',i.stage='WITHDRAWN',i.finish_time=NOW(),n.stage='CANCELLED'
-            WHERE f.source_application_id=? AND f.activity_id IS NULL AND i.stage='PENDING' AND n.stage IN ('WAITING','PENDING')
+            UPDATE activity_fund_application f JOIN workflow_instance i ON i.fund_id=f.id AND i.version=f.version
+            JOIN workflow_node n ON n.instance_id=i.id
+            SET f.application_status='WITHDRAWN',i.stage='WITHDRAWN',i.finish_time=NOW(),i.revision=i.revision+1,n.node_status='CANCELLED'
+            WHERE f.source_application_id=? AND f.activity_id IS NULL AND i.stage='PENDING' AND n.node_status IN ('WAITING','PENDING')
             """,id);
     }
 
@@ -93,7 +93,7 @@ public class ParallelApproval {
         } else if(financial) {
             var active=flows.lock(id);
             if(active!=null){
-                sql.update("UPDATE activity_approval_node SET node_status='CANCELLED' WHERE instance_id=? AND node_status IN ('PENDING','WAITING')",active.id);
+                sql.update("UPDATE wf_admin_step SET node_status='CANCELLED' WHERE instance_id=? AND node_status IN ('PENDING','WAITING')",active.id);
                 flows.finish(active.id,"WITHDRAWN");
             }
         } else stopFund(id);
@@ -142,8 +142,8 @@ public class ParallelApproval {
         if(!rows.isEmpty()){
             var nodes=sql.queryForList("""
                 SELECT i.version,n.org_name,n.step_name,n.stage,u.real_name actor,n.opinion,i.stage flowStatus,
-                i.decision_amount FROM activity_fund_application f JOIN activity_fund_approval_instance i ON i.fund_id=f.id
-                JOIN activity_fund_approval_node n ON n.instance_id=i.id LEFT JOIN sys_user u ON u.id=n.actor_id
+                i.decision_amount FROM activity_fund_application f JOIN wf_fund_flow i ON i.fund_id=f.id
+                JOIN wf_fund_step n ON n.instance_id=i.id LEFT JOIN sys_user u ON u.id=n.actor_id
                 WHERE f.source_application_id=? AND i.kind='INITIAL' ORDER BY i.version DESC,n.seq
                 """,id);
             if(!nodes.isEmpty()){

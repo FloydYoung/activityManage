@@ -4,8 +4,12 @@
 <mapper namespace="com.xingong.activitymanage.system.mapper.SysFileMapper">
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO sys_file (original_name, storage_name, storage_path, url, content_type, file_size, uploader_id)
-        VALUES (#{originalName}, #{storageName}, #{storagePath}, #{url}, #{contentType}, #{fileSize}, #{uploaderId})
+        INSERT INTO sys_file (original_name, storage_name, storage_path, route_kind, content_type, file_size, uploader_id)
+        VALUES (#{originalName}, #{storageName}, #{storagePath}, CASE
+            WHEN #{url} IS NULL THEN NULL
+            WHEN BINARY #{url}=concat('/files/activity_poster/',#{storageName}) THEN 'activity_poster'
+            WHEN BINARY #{url}=concat('/files/activity_result/',#{storageName}) THEN 'activity_result'
+            ELSE 'INVALID' END, #{contentType}, #{fileSize}, #{uploaderId})
     </insert>
 
     <select id="selectById" resultType="com.xingong.activitymanage.system.entity.SysFile">

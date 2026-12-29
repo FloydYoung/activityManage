@@ -88,7 +88,7 @@ public class LifecycleService {
                   (SELECT stage FROM activity_execution_record r WHERE r.activity_id=a.id AND r.action IN ('PASS','RETURN','FAIL','ESCALATE','RESUBMIT','SUMMARY') ORDER BY revision DESC LIMIT 1) acceptance,
                   f.application_status funding,
                   (f.application_status='APPROVED' OR COALESCE(f.approved_amount,0)>0) requires_close,
-                  (SELECT i.stage FROM activity_fund_approval_instance i WHERE i.fund_id=f.id AND i.kind='INITIAL' ORDER BY i.version DESC LIMIT 1) initial_stage,
+                  (SELECT i.stage FROM wf_fund_flow i WHERE i.fund_id=f.id AND i.kind='INITIAL' ORDER BY i.version DESC LIMIT 1) initial_stage,
                   (SELECT e.stage FROM activity_expense e WHERE e.fund_id=f.id AND e.kind='CLAIM' ORDER BY e.id DESC LIMIT 1) last_claim,
                   EXISTS(SELECT 1 FROM activity_expense e WHERE e.fund_id=f.id AND e.stage IN ('PENDING','APPROVED','IN_PROGRESS')) outstanding,
                   EXISTS(SELECT 1 FROM activity_expense e WHERE e.closed_fund=f.id) settled
@@ -197,15 +197,15 @@ public class LifecycleService {
             """,app));
         out.put("application",p);
         var flows=db.queryForList("""
-            SELECT id,application_version,approval_status,submit_time,finish_time FROM activity_approval_instance
+            SELECT id,application_version,approval_status,submit_time,finish_time FROM wf_admin_flow
             WHERE application_id=? ORDER BY application_version DESC
             """,app);
         for(var r:flows)event(events,r.get("submit_time"),"立项提交","V"+r.get("application_version"));
         var nodes=db.queryForList("""
             SELECT i.application_version,n.node_sequence,n.node_name,n.organization_name,n.node_status,
               n.process_time,r.approver_name,r.action,r.opinion,r.create_time
-            FROM activity_approval_instance i JOIN activity_approval_node n ON n.instance_id=i.id
-            LEFT JOIN activity_approval_record r ON r.node_id=n.id WHERE i.application_id=?
+            FROM wf_admin_flow i JOIN wf_admin_step n ON n.instance_id=i.id
+            LEFT JOIN wf_admin_decision r ON r.node_id=n.id WHERE i.application_id=?
             ORDER BY i.application_version DESC,n.node_sequence,r.id
             """,app);
         for(var n:nodes)event(events,n.get("create_time"),"立项审批 · "+n.get("node_name"),n.get("opinion"));

@@ -192,18 +192,18 @@
         JOIN activity a ON a.id=#{id}
         WHERE EXISTS (SELECT 1 FROM global_builtin_assignment ur JOIN builtin_global_role r ON r.id=ur.role_id
                       WHERE ur.user_id=u.id AND r.role_code='STUDENT')
-          AND EXISTS (SELECT 1 FROM activity_participation_scope x WHERE x.activity_id=a.id AND (
+          AND EXISTS (SELECT 1 FROM participation_scope x WHERE x.activity_id=a.id AND (
                (x.scope_type='CLASS' AND x.class_id=c.id AND x.organization_id=o.id)
             OR (x.scope_type='DEPARTMENT' AND x.organization_id=o.id AND o.org_type='DEPARTMENT')
             OR (x.scope_type='COLLEGE' AND x.organization_id=college.id)
             OR (x.scope_type='SCHOOL' AND x.organization_id=school.id)))
-          AND (NOT EXISTS (SELECT 1 FROM activity_major_condition k WHERE k.activity_id=a.id)
-            OR EXISTS (SELECT 1 FROM activity_major_condition k WHERE k.activity_id=a.id AND k.major_id=m.id))
-          AND (NOT EXISTS (SELECT 1 FROM activity_grade_condition k WHERE k.activity_id=a.id)
-            OR EXISTS (SELECT 1 FROM activity_grade_condition k WHERE k.activity_id=a.id AND k.grade_id=g.id))
-          AND (NOT EXISTS (SELECT 1 FROM activity_class_condition k WHERE k.activity_id=a.id)
-            OR EXISTS (SELECT 1 FROM activity_class_condition k WHERE k.activity_id=a.id AND k.class_id=c.id))
-          AND NOT EXISTS (SELECT 1 FROM activity_skill_condition k WHERE k.activity_id=a.id
+          AND (NOT EXISTS (SELECT 1 FROM activity_requirement k WHERE k.requirement_type='MAJOR' AND k.activity_id=a.id)
+            OR EXISTS (SELECT 1 FROM activity_requirement k WHERE k.requirement_type='MAJOR' AND k.activity_id=a.id AND k.major_id=m.id))
+          AND (NOT EXISTS (SELECT 1 FROM activity_requirement k WHERE k.requirement_type='GRADE' AND k.activity_id=a.id)
+            OR EXISTS (SELECT 1 FROM activity_requirement k WHERE k.requirement_type='GRADE' AND k.activity_id=a.id AND k.grade_id=g.id))
+          AND (NOT EXISTS (SELECT 1 FROM activity_requirement k WHERE k.requirement_type='CLASS' AND k.activity_id=a.id)
+            OR EXISTS (SELECT 1 FROM activity_requirement k WHERE k.requirement_type='CLASS' AND k.activity_id=a.id AND k.class_id=c.id))
+          AND NOT EXISTS (SELECT 1 FROM activity_requirement k WHERE k.requirement_type='SKILL' AND k.activity_id=a.id
               AND NOT EXISTS (SELECT 1 FROM student_tag st JOIN tag t ON t.id=st.tag_id AND t.tag_type=2
                               WHERE st.student_id=s.id AND st.tag_id=k.tag_id))
           AND NOT EXISTS (SELECT 1 FROM registration r JOIN activity b ON b.id=r.activity_id
@@ -232,7 +232,7 @@
            AND ((o.org_type='COLLEGE' AND p.org_type='SCHOOL' AND p.status=1)
              OR (o.org_type='DEPARTMENT' AND p.org_type='COLLEGE' AND p.status=1 AND root.org_type='SCHOOL' AND root.status=1)))
           ) THEN 1 END)
-        FROM activity_participation_scope x JOIN organization o ON o.id=x.organization_id
+        FROM participation_scope x JOIN organization o ON o.id=x.organization_id
         LEFT JOIN organization p ON p.id=o.parent_id LEFT JOIN organization root ON root.id=p.parent_id
         LEFT JOIN student_class c ON c.id=x.class_id LEFT JOIN grade g ON g.id=c.grade_id
         LEFT JOIN major m ON m.id=g.major_id WHERE x.activity_id=#{id}
